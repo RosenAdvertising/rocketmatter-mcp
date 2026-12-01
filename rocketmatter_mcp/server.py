@@ -253,10 +253,7 @@ def _safe_tool_error(exc: Exception, tool=None) -> tuple[str, str] | None:
 try:
     _SERVER_VERSION = version("rocketmatter-mcp")
 except PackageNotFoundError:
-    try:
-        from rocketmatter_mcp import __version__ as _SERVER_VERSION
-    except ImportError:
-        _SERVER_VERSION = "0.0.0+local"
+    _SERVER_VERSION = "0.0.0+local"
 
 
 mcp = SafeMCPServer(

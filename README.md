@@ -129,17 +129,17 @@ Registered but not available in the `/v1` API (43):
 
 The server also registers three prompts and three resources.
 
-| Prompt | What it does |
-| --- | --- |
-| `accounts_receivable_review` | Reviews outstanding invoices and recent payments for the firm's receivables. |
-| `matter_billing_review` | Reviews unbilled time and outstanding invoices for one matter. Takes `matter_id`. |
-| `new_matter_intake` | Walks through creating a new matter for an existing client. Takes `client_id`. |
+| Prompt                       | What it does                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `accounts_receivable_review` | Reviews outstanding invoices and recent payments for the firm's receivables.      |
+| `matter_billing_review`      | Reviews unbilled time and outstanding invoices for one matter. Takes `matter_id`. |
+| `new_matter_intake`          | Walks through creating a new matter for an existing client. Takes `client_id`.    |
 
-| Resource | What it provides |
-| --- | --- |
-| `rocketmatter://clients` | The firm's clients (first page): names, balances and contact details. |
-| `rocketmatter://users` | All firm users and timekeepers with email, roles, default rate and status. |
-| `rocketmatter://security-notes` | Security notes for the server. |
+| Resource                        | What it provides                                                           |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `rocketmatter://clients`        | The firm's clients (first page): names, balances and contact details.      |
+| `rocketmatter://users`          | All firm users and timekeepers with email, roles, default rate and status. |
+| `rocketmatter://security-notes` | Security notes for the server.                                             |
 
 ## Requirements
 
@@ -188,15 +188,15 @@ Server messages that say to run `rocketmatter-mcp-setup` mean `uv run rocketmatt
 
 The server reads these variables, which you can also set in its environment:
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `ROCKETMATTER_API_KEY` | Yes (saved by setup) | Credential store | Integration API key, sent as the `X-Api-Key` header. |
-| `ROCKETMATTER_CLIENT_ID` | Yes (saved by setup) | Credential store | OAuth client ID, used for the code exchange and token refresh. |
-| `ROCKETMATTER_CLIENT_SECRET` | Yes (saved by setup) | Credential store | OAuth client secret, used for the code exchange and token refresh. |
-| `ROCKETMATTER_BASE_URL` | No | `https://app.rocketmatter.net` | OAuth host. Only this host is accepted. |
-| `ROCKETMATTER_API_BASE_URL` | No | The approved ProfitSolv LCS data host | The LCS `/v1` data host. See [Endpoint configuration](#endpoint-configuration). |
-| `ROCKETMATTER_REDIRECT_URI` | No | `http://127.0.0.1:8771/callback` | OAuth redirect URI used by setup; must match the redirect registered with the vendor. |
-| `ROCKETMATTER_MCP_USE_KEYRING` | No | `1` | Set to `0` to skip the operating system keyring and use the environment and the `.env` file fallback. |
+| Variable                       | Required             | Default                               | Purpose                                                                                               |
+| ------------------------------ | -------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ROCKETMATTER_API_KEY`         | Yes (saved by setup) | Credential store                      | Integration API key, sent as the `X-Api-Key` header.                                                  |
+| `ROCKETMATTER_CLIENT_ID`       | Yes (saved by setup) | Credential store                      | OAuth client ID, used for the code exchange and token refresh.                                        |
+| `ROCKETMATTER_CLIENT_SECRET`   | Yes (saved by setup) | Credential store                      | OAuth client secret, used for the code exchange and token refresh.                                    |
+| `ROCKETMATTER_BASE_URL`        | No                   | `https://app.rocketmatter.net`        | OAuth host. Only this host is accepted.                                                               |
+| `ROCKETMATTER_API_BASE_URL`    | No                   | The approved ProfitSolv LCS data host | The LCS `/v1` data host. See [Endpoint configuration](#endpoint-configuration).                       |
+| `ROCKETMATTER_REDIRECT_URI`    | No                   | `http://127.0.0.1:8771/callback`      | OAuth redirect URI used by setup; must match the redirect registered with the vendor.                 |
+| `ROCKETMATTER_MCP_USE_KEYRING` | No                   | `1`                                   | Set to `0` to skip the operating system keyring and use the environment and the `.env` file fallback. |
 
 ## Usage with Claude Desktop
 
@@ -207,7 +207,13 @@ Add the server to Claude Desktop's configuration file (`~/Library/Application Su
   "mcpServers": {
     "rocketmatter": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/rocketmatter-mcp", "rocketmatter-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/rocketmatter-mcp",
+        "rocketmatter-mcp"
+      ]
     }
   }
 }
@@ -221,13 +227,13 @@ Stdio is the default. Set `ROCKETMATTER_MCP_TRANSPORT=streamable-http` to serve 
 
 > **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write and delete tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `ROCKETMATTER_MCP_ALLOWED_HOSTS` and `ROCKETMATTER_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `ROCKETMATTER_MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http`. |
-| `ROCKETMATTER_MCP_HOST` | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `ROCKETMATTER_MCP_ALLOWED_HOSTS`. |
-| `PORT` | `8080` | Port; must be an integer. |
-| `ROCKETMATTER_MCP_ALLOWED_HOSTS` | unset | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`. |
-| `ROCKETMATTER_MCP_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted. |
+| Variable                           | Default     | Purpose                                                                                                                                                    |
+| ---------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROCKETMATTER_MCP_TRANSPORT`       | `stdio`     | `stdio` or `streamable-http`.                                                                                                                              |
+| `ROCKETMATTER_MCP_HOST`            | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `ROCKETMATTER_MCP_ALLOWED_HOSTS`. |
+| `PORT`                             | `8080`      | Port; must be an integer.                                                                                                                                  |
+| `ROCKETMATTER_MCP_ALLOWED_HOSTS`   | unset       | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`.                               |
+| `ROCKETMATTER_MCP_ALLOWED_ORIGINS` | unset       | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted.   |
 
 Rocket Matter credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
 
@@ -241,19 +247,19 @@ Point the MCP client at `http://127.0.0.1:8080/mcp`. Responses use the SDK's def
 
 A failed tool call returns an MCP error result (`isError`) with a fixed message. The server never passes a Rocket Matter response body, a request URL or a credential back to the client.
 
-| Situation | What the tool returns |
-| --- | --- |
-| Setup missing or incomplete | "Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server." (naming whichever of `ROCKETMATTER_API_KEY`, `ROCKETMATTER_CLIENT_ID` and `ROCKETMATTER_CLIENT_SECRET` is missing). |
-| HTTP 401 (after one automatic token refresh) | "Rocket Matter authorization was rejected or expired. Re-authorize with rocketmatter-mcp-setup." |
-| HTTP 403 | "HTTP 403: Rocket Matter access denied: the connected account lacks permission for this action (or the authorization expired; re-run rocketmatter-mcp-setup if so)." |
-| HTTP 404 | "The requested Rocket Matter record was not found." |
-| HTTP 429 | "HTTP 429: Rate limit reached. Retry after N seconds." where N comes from the `Retry-After` header, or "HTTP 429: Rate limit reached. Wait briefly, then retry." when the header is missing or unusable. |
-| Other HTTP error statuses | "HTTP" and the status followed by a fixed sentence, such as "HTTP 400: The request did not pass vendor validation." or "HTTP 409: The request conflicts with the current record state." |
-| Timeout or connection failure on a read | "The Rocket Matter read could not complete because of a timeout or connection failure. You may retry." |
-| Timeout or connection failure on a write | "The operation outcome is unknown because the connection failed. Check whether it completed before retrying." |
-| A tool the `/v1` API does not support | "This capability is not available in the Rocket Matter LCS /v1 API." |
-| Invalid arguments | A message such as "Invalid arguments: page must be a whole number of at least 1." or "Invalid fields_json: malformed JSON". |
-| Anything else | "Error executing tool list_matters" (the tool name) with no detail. |
+| Situation                                    | What the tool returns                                                                                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Setup missing or incomplete                  | "Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server." (naming whichever of `ROCKETMATTER_API_KEY`, `ROCKETMATTER_CLIENT_ID` and `ROCKETMATTER_CLIENT_SECRET` is missing). |
+| HTTP 401 (after one automatic token refresh) | "Rocket Matter authorization was rejected or expired. Re-authorize with rocketmatter-mcp-setup."                                                                                                             |
+| HTTP 403                                     | "HTTP 403: Rocket Matter access denied: the connected account lacks permission for this action (or the authorization expired; re-run rocketmatter-mcp-setup if so)."                                         |
+| HTTP 404                                     | "The requested Rocket Matter record was not found."                                                                                                                                                          |
+| HTTP 429                                     | "HTTP 429: Rate limit reached. Retry after N seconds." where N comes from the `Retry-After` header, or "HTTP 429: Rate limit reached. Wait briefly, then retry." when the header is missing or unusable.     |
+| Other HTTP error statuses                    | "HTTP" and the status followed by a fixed sentence, such as "HTTP 400: The request did not pass vendor validation." or "HTTP 409: The request conflicts with the current record state."                      |
+| Timeout or connection failure on a read      | "The Rocket Matter read could not complete because of a timeout or connection failure. You may retry."                                                                                                       |
+| Timeout or connection failure on a write     | "The operation outcome is unknown because the connection failed. Check whether it completed before retrying."                                                                                                |
+| A tool the `/v1` API does not support        | "This capability is not available in the Rocket Matter LCS /v1 API."                                                                                                                                         |
+| Invalid arguments                            | A message such as "Invalid arguments: page must be a whole number of at least 1." or "Invalid fields_json: malformed JSON".                                                                                  |
+| Anything else                                | "Error executing tool list_matters" (the tool name) with no detail.                                                                                                                                          |
 
 Every Rocket Matter request has a 30-second timeout. The server does not retry failed requests and does not follow redirects. On HTTP 401 it refreshes the OAuth access token once and repeats the request.
 

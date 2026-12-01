@@ -41,7 +41,7 @@ def isolated_configuration(monkeypatch):
         monkeypatch.setenv(name, "from-process-environment")
 
 
-def _request(method, params=None, *, request_id=1):
+def _request(method, params=None, *, request_id: int | str = 1):
     body = {
         "jsonrpc": "2.0",
         "id": request_id,
@@ -65,11 +65,14 @@ def _request(method, params=None, *, request_id=1):
         "mcp-method": method,
     }
     if method == "tools/call":
+        assert params is not None
         headers["mcp-name"] = params["name"]
     return headers, body
 
 
-async def _post(client, method, params=None, *, request_id=1, **extra_headers):
+async def _post(
+    client, method, params=None, *, request_id: int | str = 1, **extra_headers
+):
     headers, body = _request(method, params, request_id=request_id)
     return await client.post("/mcp", headers={**headers, **extra_headers}, json=body)
 
@@ -171,6 +174,7 @@ def test_concurrent_requests_have_fresh_connection_state_and_one_lifespan(monkey
         events.append("stop")
 
     async def observe(name, arguments, context=None):
+        assert context is not None
         connection = context.request_context.session._connection
         assert connection.state == {}
         connection.state["private"] = arguments["page"]
@@ -331,6 +335,7 @@ def test_http_dispatch_runs_uvicorn_with_sse_default(monkeypatch):
     assert config.port == 8123
     assert config.access_log is False
     manager = server.mcp._lowlevel_server._session_manager
+    assert manager is not None
     assert manager.stateless is True
     assert manager.json_response is False
 
@@ -347,7 +352,10 @@ def test_loopback_keeps_sdk_protection(host, monkeypatch):
     monkeypatch.setenv("ROCKETMATTER_MCP_HOST", host)
     assert server._transport_security() is None
     server.create_serve_app()
-    settings = server.mcp._lowlevel_server._session_manager.security_settings
+    manager = server.mcp._lowlevel_server._session_manager
+    assert manager is not None
+    settings = manager.security_settings
+    assert settings is not None
     assert settings.enable_dns_rebinding_protection is True
     assert settings.allowed_origins
 

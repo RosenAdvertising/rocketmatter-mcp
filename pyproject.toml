@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rocketmatter-mcp"
-version = "0.5.0"
+version = "0.6.0"
 description = "MCP server for Rocket Matter: matters, clients, time, invoices and payments."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,6 +45,13 @@ rocketmatter-mcp-verify = "rocketmatter_mcp.cli:verify_main"
 Homepage = "https://github.com/RosenAdvertising/rocketmatter-mcp"
 Repository = "https://github.com/RosenAdvertising/rocketmatter-mcp"
 Issues = "https://github.com/RosenAdvertising/rocketmatter-mcp/issues"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/rocketmatter_mcp", "/tests", "/pyproject.toml", "/uv.lock",
+    "/README.md", "/LICENSE", "/CHANGELOG.md", "/SECURITY.md",
+    "/server.json", "/.env.example",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["rocketmatter_mcp"]

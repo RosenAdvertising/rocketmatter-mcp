@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import time
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 import requests
@@ -177,7 +178,7 @@ class FakeVendor:
         self.mutations: list[tuple[str, str]] = []
         # Set to a (status, payload, headers) tuple or an exception to simulate
         # a vendor failure on every request until cleared.
-        self.failure = None
+        self.failure: tuple[int, dict, dict[str, str]] | BaseException | None = None
         self.access_token = "synthetic-access-token"
 
     # -- requests.Session surface -------------------------------------------
@@ -247,7 +248,7 @@ class FakeVendor:
                 """Token refresh is a vendor call; offline it changes nothing."""
 
         instance = object.__new__(OfflineClient)
-        instance.session = vendor
+        instance.session = Mock(spec_set=requests.Session, request=vendor.request)
         instance._api_key = "synthetic-api-key"
         instance._client_id = "synthetic-client-id"
         instance._client_secret = "synthetic-client-secret"

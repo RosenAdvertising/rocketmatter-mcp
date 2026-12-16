@@ -371,20 +371,21 @@ def test_documents_page_until_a_short_page(offline):
 
 def test_readme_worked_example_replays_against_the_fixture(offline):
     example = re.search(r"```text\n([a-z_]+)\((.*)\)\n```", README)
+    assert example is not None
     name = example[1]
+    call = ast.parse(f"call({example[2]})", mode="eval").body
+    assert isinstance(call, ast.Call)
     arguments = {
-        keyword.arg: ast.literal_eval(keyword.value)
-        for keyword in ast.parse(f"call({example[2]})", mode="eval").body.keywords
+        keyword.arg: ast.literal_eval(keyword.value) for keyword in call.keywords
     }
-    shown = json.loads(
-        README.split("Result (synthetic data):", 1)[1]
-        .split("```json\n", 1)[1]
-        .split("```", 1)[0]
+    output = re.search(
+        r"Result \(synthetic data\):\s+```json\n(.*?)\n```", README, re.S
     )
+    assert output is not None and output.start() >= example.end()
     # The whole example, result included, sits inside the first 150 words.
-    lead = " ".join(README.split()[:150])
-    assert f"{name}({example[2]})" in lead
-    assert '"total": 1000.0}]}' in lead
+    assert len(README[: output.end()].split()) <= 150
+    shown = json.loads(output[1])
+    assert shown["items"][-1]["total"] == 1000.0
 
     async def body(app):
         tools = await app.client.list_tools()

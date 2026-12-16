@@ -44,7 +44,8 @@ def test_version_agrees_in_package_metadata_lockfile_and_changelog():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
     assert locked == VERSION
-    assert re.search(r"(?m)^## (\S+)$", changelog)[1] == VERSION
+    release = re.search(r"(?m)^## (\S+)$", changelog)
+    assert release is not None and release[1] == VERSION
     assert f"the {VERSION} behaviour described here" in README
     assert server.mcp.version == __version__ == VERSION
     assert json.loads(server.capabilities_resource())["version"] == VERSION

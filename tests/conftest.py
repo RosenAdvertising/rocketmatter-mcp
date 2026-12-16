@@ -29,7 +29,7 @@ os.environ.update(
 
 import pytest  # noqa: E402
 import requests  # noqa: E402
-from mcp import ClientSession  # noqa: E402
+from mcp import ClientSession, types  # noqa: E402
 from mcp.client._memory import InMemoryTransport  # noqa: E402
 
 from rocketmatter_mcp import server  # noqa: E402
@@ -123,6 +123,7 @@ class OfflineServer:
         finally:
             self.vendor.failure = None
         assert result.is_error, f"{code} probe did not fail"
+        assert isinstance(result.content[0], types.TextContent)
         return result.content[0].text
 
 

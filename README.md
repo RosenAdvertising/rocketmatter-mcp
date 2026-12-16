@@ -11,13 +11,36 @@ list_invoices(page=1, page_size=2)
 Result (synthetic data):
 
 ```json
-{"page": 1, "pageSize": 2, "totalCount": 201, "totalPages": 101,
- "meta": {"returned": 2, "requested_limit": 2, "has_more": true, "next": {"page": 2, "page_size": 2}},
- "items": [
-  {"id": "inv-0001", "invoiceNumber": "0001", "matterId": "matter-1001",
-   "invoiceDate": "2026-11-21", "dueDate": "2026-11-21", "total": 1000.0},
-  {"id": "inv-0002", "invoiceNumber": "0002", "matterId": "matter-1002",
-   "invoiceDate": "2026-11-21", "dueDate": "2026-11-21", "total": 1000.0}]}
+{
+  "page": 1,
+  "pageSize": 2,
+  "totalCount": 201,
+  "totalPages": 101,
+  "meta": {
+    "returned": 2,
+    "requested_limit": 2,
+    "has_more": true,
+    "next": { "page": 2, "page_size": 2 }
+  },
+  "items": [
+    {
+      "id": "inv-0001",
+      "invoiceNumber": "0001",
+      "matterId": "matter-1001",
+      "invoiceDate": "2026-11-21",
+      "dueDate": "2026-11-21",
+      "total": 1000.0
+    },
+    {
+      "id": "inv-0002",
+      "invoiceNumber": "0002",
+      "matterId": "matter-1002",
+      "invoiceDate": "2026-11-21",
+      "dueDate": "2026-11-21",
+      "total": 1000.0
+    }
+  ]
+}
 ```
 
 [![CI](https://github.com/RosenAdvertising/rocketmatter-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RosenAdvertising/rocketmatter-mcp/actions/workflows/ci.yml)
@@ -93,15 +116,15 @@ Server messages that say to run `rocketmatter-mcp-setup` mean `uv run rocketmatt
 
 The server reads these variables, which you can also set in its environment. Use placeholders such as `<your-api-key>` in any file you share.
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `ROCKETMATTER_API_KEY` | Yes (saved by setup) | Credential store | Integration API key, sent as the `X-Api-Key` header. |
-| `ROCKETMATTER_CLIENT_ID` | Yes (saved by setup) | Credential store | OAuth client ID, used for the code exchange and token refresh. |
-| `ROCKETMATTER_CLIENT_SECRET` | Yes (saved by setup) | Credential store | OAuth client secret, used for the code exchange and token refresh. |
-| `ROCKETMATTER_BASE_URL` | No | `https://app.rocketmatter.net` | OAuth host. Only this host is accepted. |
-| `ROCKETMATTER_API_BASE_URL` | No | The approved ProfitSolv LCS data host | The LCS `/v1` data host. See [Endpoint configuration](#endpoint-configuration). |
-| `ROCKETMATTER_REDIRECT_URI` | No | `http://127.0.0.1:8771/callback` | OAuth redirect URI used by setup; must match the redirect registered with the vendor. |
-| `ROCKETMATTER_MCP_USE_KEYRING` | No | `1` | Set to `0` to skip the operating system keyring and use the environment and the `.env` file fallback. |
+| Variable                       | Required             | Default                               | Purpose                                                                                               |
+| ------------------------------ | -------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ROCKETMATTER_API_KEY`         | Yes (saved by setup) | Credential store                      | Integration API key, sent as the `X-Api-Key` header.                                                  |
+| `ROCKETMATTER_CLIENT_ID`       | Yes (saved by setup) | Credential store                      | OAuth client ID, used for the code exchange and token refresh.                                        |
+| `ROCKETMATTER_CLIENT_SECRET`   | Yes (saved by setup) | Credential store                      | OAuth client secret, used for the code exchange and token refresh.                                    |
+| `ROCKETMATTER_BASE_URL`        | No                   | `https://app.rocketmatter.net`        | OAuth host. Only this host is accepted.                                                               |
+| `ROCKETMATTER_API_BASE_URL`    | No                   | The approved ProfitSolv LCS data host | The LCS `/v1` data host. See [Endpoint configuration](#endpoint-configuration).                       |
+| `ROCKETMATTER_REDIRECT_URI`    | No                   | `http://127.0.0.1:8771/callback`      | OAuth redirect URI used by setup; must match the redirect registered with the vendor.                 |
+| `ROCKETMATTER_MCP_USE_KEYRING` | No                   | `1`                                   | Set to `0` to skip the operating system keyring and use the environment and the `.env` file fallback. |
 
 ## Connect a client
 
@@ -116,7 +139,13 @@ Add the server to `claude_desktop_config.json` (`~/Library/Application Support/C
   "mcpServers": {
     "rocketmatter": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/rocketmatter-mcp", "rocketmatter-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/rocketmatter-mcp",
+        "rocketmatter-mcp"
+      ]
     }
   }
 }
@@ -137,7 +166,13 @@ Add the server to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json`
   "mcpServers": {
     "rocketmatter": {
       "command": "uv",
-      "args": ["run", "--locked", "--directory", "/absolute/path/to/rocketmatter-mcp", "rocketmatter-mcp"]
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "/absolute/path/to/rocketmatter-mcp",
+        "rocketmatter-mcp"
+      ]
     }
   }
 }
@@ -167,79 +202,79 @@ This contacts Rocket Matter: it refreshes the access token if needed and reads o
 
 43 live tools. Class is R for read, W for write and D for delete, matching the MCP annotations each tool carries.
 
-| Tool | Class | What it does |
-| --- | --- | --- |
-| `list_matters` | R | One page of matters. Vendor-side filters: `client_id`, `matter_name`. |
-| `get_matter` | R | One matter by GUID. |
-| `create_matter` | W | Create a matter. Requires `clientId` in `fields_json`. |
-| `update_matter` | W | Overwrite the named fields of a matter. |
-| `delete_matter` | D | Delete a matter. |
-| `list_clients` | R | One page of clients. Vendor-side filters: `name`, `display_name`. |
-| `get_client` | R | One client by GUID. |
-| `create_client` | W | Create a client. Requires `name` in `fields_json`. |
-| `update_client` | W | Overwrite the named fields of a client. |
-| `delete_client` | D | Delete a client. |
-| `list_contacts` | R | One page of contacts. No vendor-side filter. |
-| `get_contact` | R | One contact by GUID. |
-| `create_contact` | W | Create a contact. |
-| `update_contact` | W | Overwrite the named fields of a contact. |
-| `delete_contact` | D | Delete a contact. |
-| `list_time_entries` | R | One page of time entries. Vendor-side filter: `matter_id`. |
-| `get_time_entry` | R | One time entry by GUID. |
-| `create_time_entry` | W | Create a time entry. Requires `matterId` in `fields_json`. |
-| `update_time_entry` | W | Overwrite the named fields of a time entry. |
-| `delete_time_entry` | D | Delete a time entry. |
-| `list_expenses` | R | One page of expense cards, firm-wide. No vendor-side filter. |
-| `get_expense` | R | One expense card by GUID. |
-| `create_expense` | W | Create an expense card. Requires `matterId` in `fields_json`. |
-| `update_expense` | W | Overwrite the named fields of an expense card. |
-| `delete_expense` | D | Delete an expense card. |
-| `list_invoices` | R | One page of invoices, firm-wide. No vendor-side filter. |
-| `get_invoice` | R | One invoice by GUID. |
-| `create_invoice` | W | Create an invoice from a `/v1` invoice body. |
-| `update_invoice` | W | Overwrite the named fields of an invoice. |
-| `delete_invoice` | D | Delete an invoice. |
-| `list_payments` | R | One page of invoice payments. No vendor-side filter. |
-| `create_payment` | W | Record an invoice payment. A repeated call records a second payment. |
-| `list_transactions` | R | One page of bank transactions for one matter or one bank. |
-| `get_transaction` | R | One bank transaction by GUID. |
-| `create_transaction` | W | Post a bank deposit or withdrawal. A repeated call posts again. |
-| `update_transaction` | W | Overwrite the named fields of a bank transaction. |
-| `delete_transaction` | D | Delete a bank transaction. |
-| `list_documents` | R | One page of document metadata as a bare list. |
-| `list_users` | R | One page of firm users with email, roles, default rate and status. |
-| `get_user` | R | One firm user by integer ID. |
-| `list_text_shortcuts` | R | One page of text shortcuts. Needs the text shortcut scope. |
-| `get_text_shortcut` | R | One text shortcut by integer ID. Needs the same scope. |
-| `get_codes` | R | UTBMS task and activity codes of one matter, combined. |
+| Tool                  | Class | What it does                                                          |
+| --------------------- | ----- | --------------------------------------------------------------------- |
+| `list_matters`        | R     | One page of matters. Vendor-side filters: `client_id`, `matter_name`. |
+| `get_matter`          | R     | One matter by GUID.                                                   |
+| `create_matter`       | W     | Create a matter. Requires `clientId` in `fields_json`.                |
+| `update_matter`       | W     | Overwrite the named fields of a matter.                               |
+| `delete_matter`       | D     | Delete a matter.                                                      |
+| `list_clients`        | R     | One page of clients. Vendor-side filters: `name`, `display_name`.     |
+| `get_client`          | R     | One client by GUID.                                                   |
+| `create_client`       | W     | Create a client. Requires `name` in `fields_json`.                    |
+| `update_client`       | W     | Overwrite the named fields of a client.                               |
+| `delete_client`       | D     | Delete a client.                                                      |
+| `list_contacts`       | R     | One page of contacts. No vendor-side filter.                          |
+| `get_contact`         | R     | One contact by GUID.                                                  |
+| `create_contact`      | W     | Create a contact.                                                     |
+| `update_contact`      | W     | Overwrite the named fields of a contact.                              |
+| `delete_contact`      | D     | Delete a contact.                                                     |
+| `list_time_entries`   | R     | One page of time entries. Vendor-side filter: `matter_id`.            |
+| `get_time_entry`      | R     | One time entry by GUID.                                               |
+| `create_time_entry`   | W     | Create a time entry. Requires `matterId` in `fields_json`.            |
+| `update_time_entry`   | W     | Overwrite the named fields of a time entry.                           |
+| `delete_time_entry`   | D     | Delete a time entry.                                                  |
+| `list_expenses`       | R     | One page of expense cards, firm-wide. No vendor-side filter.          |
+| `get_expense`         | R     | One expense card by GUID.                                             |
+| `create_expense`      | W     | Create an expense card. Requires `matterId` in `fields_json`.         |
+| `update_expense`      | W     | Overwrite the named fields of an expense card.                        |
+| `delete_expense`      | D     | Delete an expense card.                                               |
+| `list_invoices`       | R     | One page of invoices, firm-wide. No vendor-side filter.               |
+| `get_invoice`         | R     | One invoice by GUID.                                                  |
+| `create_invoice`      | W     | Create an invoice from a `/v1` invoice body.                          |
+| `update_invoice`      | W     | Overwrite the named fields of an invoice.                             |
+| `delete_invoice`      | D     | Delete an invoice.                                                    |
+| `list_payments`       | R     | One page of invoice payments. No vendor-side filter.                  |
+| `create_payment`      | W     | Record an invoice payment. A repeated call records a second payment.  |
+| `list_transactions`   | R     | One page of bank transactions for one matter or one bank.             |
+| `get_transaction`     | R     | One bank transaction by GUID.                                         |
+| `create_transaction`  | W     | Post a bank deposit or withdrawal. A repeated call posts again.       |
+| `update_transaction`  | W     | Overwrite the named fields of a bank transaction.                     |
+| `delete_transaction`  | D     | Delete a bank transaction.                                            |
+| `list_documents`      | R     | One page of document metadata as a bare list.                         |
+| `list_users`          | R     | One page of firm users with email, roles, default rate and status.    |
+| `get_user`            | R     | One firm user by integer ID.                                          |
+| `list_text_shortcuts` | R     | One page of text shortcuts. Needs the text shortcut scope.            |
+| `get_text_shortcut`   | R     | One text shortcut by integer ID. Needs the same scope.                |
+| `get_codes`           | R     | UTBMS task and activity codes of one matter, combined.                |
 
 ## Prompts
 
-| Prompt | Arguments | What it does |
-| --- | --- | --- |
-| `matter_billing_review` | `matter_id` | Reviews unbilled time, expenses, invoices and applied payments for one matter, paging each list through `totalPages`. |
-| `new_matter_intake` | `client_id`, `client_name` (both optional) | Finds the client, asks for approval, then creates a matter and reads it back. |
-| `accounts_receivable_review` | `as_of_date` (optional, `YYYY-MM-DD`) | Ages open balances net of partial payments as of the selected date, across every page of invoices and payments. |
+| Prompt                       | Arguments                                  | What it does                                                                                                          |
+| ---------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `matter_billing_review`      | `matter_id`                                | Reviews unbilled time, expenses, invoices and applied payments for one matter, paging each list through `totalPages`. |
+| `new_matter_intake`          | `client_id`, `client_name` (both optional) | Finds the client, asks for approval, then creates a matter and reads it back.                                         |
+| `accounts_receivable_review` | `as_of_date` (optional, `YYYY-MM-DD`)      | Ages open balances net of partial payments as of the selected date, across every page of invoices and payments.       |
 
 Each prompt tells the model how to page, and to label any figure from an incomplete read as partial.
 
 ## Resources
 
-| Resource | What it provides |
-| --- | --- |
-| `rocketmatter://capabilities` | JSON generated from the registry: every live tool with its class, group and paging, plus prompts, resources and the unavailable operations. |
-| `rocketmatter://guide/workflows` | Markdown guide: ID lookups, vendor-side and local filters, paging rules and short recipes. |
-| `rocketmatter://reference/safety` | Markdown reference: sign-in model, tool classes, error codes, retry and logging behaviour, and each unavailable operation. |
-| `rocketmatter://security-notes` | The earlier address of the safety reference. Returns the same text. |
-| `rocketmatter://users` | Firm users and timekeepers, first page only, up to 100. Calls Rocket Matter. |
-| `rocketmatter://clients` | Firm clients, first page only, up to 100. Calls Rocket Matter. |
+| Resource                          | What it provides                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rocketmatter://capabilities`     | JSON generated from the registry: every live tool with its class, group and paging, plus prompts, resources and the unavailable operations. |
+| `rocketmatter://guide/workflows`  | Markdown guide: ID lookups, vendor-side and local filters, paging rules and short recipes.                                                  |
+| `rocketmatter://reference/safety` | Markdown reference: sign-in model, tool classes, error codes, retry and logging behaviour, and each unavailable operation.                  |
+| `rocketmatter://security-notes`   | The earlier address of the safety reference. Returns the same text.                                                                         |
+| `rocketmatter://users`            | Firm users and timekeepers, first page only, up to 100. Calls Rocket Matter.                                                                |
+| `rocketmatter://clients`          | Firm clients, first page only, up to 100. Calls Rocket Matter.                                                                              |
 
 The first four make no Rocket Matter call.
 
 ## Resource template
 
-| Resource URI | What it provides |
-| --- | --- |
+| Resource URI                     | What it provides                                              |
+| -------------------------------- | ------------------------------------------------------------- |
 | `rocketmatter://schema/{entity}` | Local JSON with write arguments, known fields and ID formats. |
 
 Use `matters`, `clients`, `contacts`, `time-entries`, `expenses`, `invoices`, `payments` or `transactions` for `{entity}`. For example, `rocketmatter://schema/matters` describes the client GUID needed to open a matter. These references are partial. An empty field list means the vendor’s requirements are unknown here.
@@ -250,51 +285,51 @@ For writes, pass a JSON object encoded as a string in `fields_json`. Keep the re
 
 The LCS `/v1` API does not offer these 43 operations. Earlier releases registered each one as a tool that always returned an error. They are no longer registered, so an MCP client does not see them. The same list is served in `rocketmatter://capabilities` and `rocketmatter://reference/safety`.
 
-| Operation | Why it is unavailable | Nearest alternative |
-| --- | --- | --- |
-| `approve_invoice` | The two-step billing flow belongs to the legacy session API, not /v1. | Approve or generate the invoice in the Rocket Matter web app. |
-| `create_ap_bill` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `create_ap_payment` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `create_ap_vendor` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `delete_ap_bill` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `delete_document` | The /v1 documents endpoint only lists documents. | `list_documents` returns document metadata; manage the file itself in the Rocket Matter web app. |
-| `generate_invoice` | The two-step billing flow belongs to the legacy session API, not /v1. | `create_invoice` accepts a /v1 invoice body. |
-| `get_activity_codes` | The /v1 API returns task and activity codes as one combined list. | `get_codes` returns the combined UTBMS list for a matter. |
-| `get_ap_bill` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `get_ap_payment_status` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `get_ap_vendor` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `get_client_labels` | The /v1 API has no lookup or default-value endpoints. | `get_client` shows the fields an existing client carries. |
-| `get_client_suggestions` | The /v1 API has no lookup or default-value endpoints. | `list_clients` filters clients by name on the vendor side. |
-| `get_document_default_app` | The /v1 documents endpoint only lists documents. | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
-| `get_document_download_url` | The /v1 documents endpoint only lists documents. | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
-| `get_document_upload_url` | The /v1 documents endpoint only lists documents. | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
-| `get_ebilling_defaults` | The /v1 API has no lookup or default-value endpoints. | `get_codes` returns the UTBMS codes a matter uses. |
-| `get_expense_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_expense` shows the fields an existing expense carries. |
-| `get_firm_summary` | The /v1 API has no summary or report endpoints. | Read `list_invoices` and `list_payments` through totalPages and total them locally. |
-| `get_hard_cost_expense_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_expense` shows the fields an existing expense carries. |
-| `get_invoice_allocations` | The two-step billing flow belongs to the legacy session API, not /v1. | Read `list_invoices` and `list_payments` and match payments to invoices locally. |
-| `get_invoice_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_invoice` shows the fields an existing invoice carries. |
-| `get_invoice_payment_lookups` | The /v1 API has no lookup or default-value endpoints. | `list_payments` shows the fields existing payments carry. |
-| `get_matter_labels` | The /v1 API has no lookup or default-value endpoints. | `get_matter` shows the fields an existing matter carries. |
-| `get_matter_type_workflow` | The /v1 API has no lookup or default-value endpoints. | Review matter-type workflows in the Rocket Matter web app. |
-| `get_new_contact_defaults` | The /v1 API has no lookup or default-value endpoints. | `get_contact` shows the fields an existing contact carries. |
-| `get_new_expense_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_expense` shows the fields an existing expense carries. |
-| `get_new_invoice_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_invoice` shows the fields an existing invoice carries. |
-| `get_new_matter_defaults` | The /v1 API has no lookup or default-value endpoints. | `get_matter` shows the fields an existing matter carries. |
-| `get_new_matter_definition` | The /v1 API has no lookup or default-value endpoints. | `get_matter` shows the fields an existing matter carries. |
-| `get_task_codes` | The /v1 API returns task and activity codes as one combined list. | `get_codes` returns the combined UTBMS list for a matter. |
-| `get_time_entry_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_time_entry` shows the fields an existing time entry carries. |
-| `get_time_grid_lookups` | The /v1 API has no lookup or default-value endpoints. | `list_time_entries` returns the entries a time grid would show. |
-| `get_transaction_lookups` | The /v1 API has no lookup or default-value endpoints. | `get_transaction` shows the fields an existing transaction carries. |
-| `list_ap_bills` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `list_ap_payments` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `list_ap_vendors` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `list_banks` | The /v1 API has no bank or chart-of-accounts listing. | Copy the bank ID from the Rocket Matter web app; `list_transactions` accepts it. |
-| `list_billable_items` | The two-step billing flow belongs to the legacy session API, not /v1. | `list_time_entries` filters by matter; `list_expenses` is filtered locally. |
-| `list_chart_of_accounts` | The /v1 API has no bank or chart-of-accounts listing. | Review the chart of accounts in the Rocket Matter web app. |
-| `list_timekeepers` | The /v1 API has no summary or report endpoints. | `list_users` returns the firm's people; total `list_time_entries` locally for hours. |
-| `update_ap_bill` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
-| `update_ap_vendor` | The /v1 API has no accounts payable endpoints. | Manage bills, vendors and vendor payments in the Rocket Matter web app. |
+| Operation                       | Why it is unavailable                                                 | Nearest alternative                                                                                         |
+| ------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `approve_invoice`               | The two-step billing flow belongs to the legacy session API, not /v1. | Approve or generate the invoice in the Rocket Matter web app.                                               |
+| `create_ap_bill`                | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `create_ap_payment`             | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `create_ap_vendor`              | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `delete_ap_bill`                | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `delete_document`               | The /v1 documents endpoint only lists documents.                      | `list_documents` returns document metadata; manage the file itself in the Rocket Matter web app.            |
+| `generate_invoice`              | The two-step billing flow belongs to the legacy session API, not /v1. | `create_invoice` accepts a /v1 invoice body.                                                                |
+| `get_activity_codes`            | The /v1 API returns task and activity codes as one combined list.     | `get_codes` returns the combined UTBMS list for a matter.                                                   |
+| `get_ap_bill`                   | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `get_ap_payment_status`         | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `get_ap_vendor`                 | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `get_client_labels`             | The /v1 API has no lookup or default-value endpoints.                 | `get_client` shows the fields an existing client carries.                                                   |
+| `get_client_suggestions`        | The /v1 API has no lookup or default-value endpoints.                 | `list_clients` filters clients by name on the vendor side.                                                  |
+| `get_document_default_app`      | The /v1 documents endpoint only lists documents.                      | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
+| `get_document_download_url`     | The /v1 documents endpoint only lists documents.                      | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
+| `get_document_upload_url`       | The /v1 documents endpoint only lists documents.                      | `list_documents` returns document metadata; open, upload or download the file in the Rocket Matter web app. |
+| `get_ebilling_defaults`         | The /v1 API has no lookup or default-value endpoints.                 | `get_codes` returns the UTBMS codes a matter uses.                                                          |
+| `get_expense_lookups`           | The /v1 API has no lookup or default-value endpoints.                 | `get_expense` shows the fields an existing expense carries.                                                 |
+| `get_firm_summary`              | The /v1 API has no summary or report endpoints.                       | Read `list_invoices` and `list_payments` through totalPages and total them locally.                         |
+| `get_hard_cost_expense_lookups` | The /v1 API has no lookup or default-value endpoints.                 | `get_expense` shows the fields an existing expense carries.                                                 |
+| `get_invoice_allocations`       | The two-step billing flow belongs to the legacy session API, not /v1. | Read `list_invoices` and `list_payments` and match payments to invoices locally.                            |
+| `get_invoice_lookups`           | The /v1 API has no lookup or default-value endpoints.                 | `get_invoice` shows the fields an existing invoice carries.                                                 |
+| `get_invoice_payment_lookups`   | The /v1 API has no lookup or default-value endpoints.                 | `list_payments` shows the fields existing payments carry.                                                   |
+| `get_matter_labels`             | The /v1 API has no lookup or default-value endpoints.                 | `get_matter` shows the fields an existing matter carries.                                                   |
+| `get_matter_type_workflow`      | The /v1 API has no lookup or default-value endpoints.                 | Review matter-type workflows in the Rocket Matter web app.                                                  |
+| `get_new_contact_defaults`      | The /v1 API has no lookup or default-value endpoints.                 | `get_contact` shows the fields an existing contact carries.                                                 |
+| `get_new_expense_lookups`       | The /v1 API has no lookup or default-value endpoints.                 | `get_expense` shows the fields an existing expense carries.                                                 |
+| `get_new_invoice_lookups`       | The /v1 API has no lookup or default-value endpoints.                 | `get_invoice` shows the fields an existing invoice carries.                                                 |
+| `get_new_matter_defaults`       | The /v1 API has no lookup or default-value endpoints.                 | `get_matter` shows the fields an existing matter carries.                                                   |
+| `get_new_matter_definition`     | The /v1 API has no lookup or default-value endpoints.                 | `get_matter` shows the fields an existing matter carries.                                                   |
+| `get_task_codes`                | The /v1 API returns task and activity codes as one combined list.     | `get_codes` returns the combined UTBMS list for a matter.                                                   |
+| `get_time_entry_lookups`        | The /v1 API has no lookup or default-value endpoints.                 | `get_time_entry` shows the fields an existing time entry carries.                                           |
+| `get_time_grid_lookups`         | The /v1 API has no lookup or default-value endpoints.                 | `list_time_entries` returns the entries a time grid would show.                                             |
+| `get_transaction_lookups`       | The /v1 API has no lookup or default-value endpoints.                 | `get_transaction` shows the fields an existing transaction carries.                                         |
+| `list_ap_bills`                 | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `list_ap_payments`              | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `list_ap_vendors`               | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `list_banks`                    | The /v1 API has no bank or chart-of-accounts listing.                 | Copy the bank ID from the Rocket Matter web app; `list_transactions` accepts it.                            |
+| `list_billable_items`           | The two-step billing flow belongs to the legacy session API, not /v1. | `list_time_entries` filters by matter; `list_expenses` is filtered locally.                                 |
+| `list_chart_of_accounts`        | The /v1 API has no bank or chart-of-accounts listing.                 | Review the chart of accounts in the Rocket Matter web app.                                                  |
+| `list_timekeepers`              | The /v1 API has no summary or report endpoints.                       | `list_users` returns the firm's people; total `list_time_entries` locally for hours.                        |
+| `update_ap_bill`                | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
+| `update_ap_vendor`              | The /v1 API has no accounts payable endpoints.                        | Manage bills, vendors and vendor payments in the Rocket Matter web app.                                     |
 
 ## Safety
 
@@ -311,13 +346,13 @@ Stdio is the default. Set `ROCKETMATTER_MCP_TRANSPORT=streamable-http` to serve 
 
 > **Security: this endpoint has no authentication and no TLS.** Anyone who can reach the port can run every tool, including write and delete tools, with this server's vendor credentials. Keep the default loopback bind (`127.0.0.1`), or put the server behind an authenticating TLS proxy on a private network. `ROCKETMATTER_MCP_ALLOWED_HOSTS` and `ROCKETMATTER_MCP_ALLOWED_ORIGINS` protect against browser DNS rebinding, not against direct callers. A proxy in front of it needs connection and idle timeouts: a legacy-style `GET /mcp` with `Accept: text/event-stream` holds a stream open until the client disconnects.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `ROCKETMATTER_MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http`. |
-| `ROCKETMATTER_MCP_HOST` | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `ROCKETMATTER_MCP_ALLOWED_HOSTS`. |
-| `PORT` | `8080` | Port; must be an integer. |
-| `ROCKETMATTER_MCP_ALLOWED_HOSTS` | unset | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`. |
-| `ROCKETMATTER_MCP_ALLOWED_ORIGINS` | unset | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted. |
+| Variable                           | Default     | Purpose                                                                                                                                                    |
+| ---------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROCKETMATTER_MCP_TRANSPORT`       | `stdio`     | `stdio` or `streamable-http`.                                                                                                                              |
+| `ROCKETMATTER_MCP_HOST`            | `127.0.0.1` | Bind address. `127.0.0.1`, `localhost` and `::1` use the SDK's built-in Host and Origin checks; any other value requires `ROCKETMATTER_MCP_ALLOWED_HOSTS`. |
+| `PORT`                             | `8080`      | Port; must be an integer.                                                                                                                                  |
+| `ROCKETMATTER_MCP_ALLOWED_HOSTS`   | unset       | Comma-separated `Host` header values accepted on a non-loopback bind, such as `mcp.example.com:8080` or `mcp.example.com:*`.                               |
+| `ROCKETMATTER_MCP_ALLOWED_ORIGINS` | unset       | Comma-separated `Origin` values accepted on a non-loopback bind, such as `https://client.example.com`. Requests without an `Origin` header are accepted.   |
 
 Rocket Matter credentials come from the same configuration as stdio (see [Configuration](#configuration)), never from the request.
 
@@ -331,16 +366,16 @@ Point the MCP client at `http://127.0.0.1:8080/mcp`. Responses use the SDK's def
 
 A failed tool call returns an MCP error result (`isError`). Every expected failure has one shape: a code, what happened, then the next step. The server never passes a Rocket Matter response body, a request URL or a credential back to the client.
 
-| Code | When | Example message |
-| --- | --- | --- |
-| `AUTH_FAILED` | Setup is missing or incomplete, or Rocket Matter rejected the authorization after one automatic token refresh. | "AUTH_FAILED: Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server." |
-| `PERMISSION_DENIED` | HTTP 403. | "PERMISSION_DENIED: The connected Rocket Matter account lacks permission for this action. Ask a firm administrator for access, or re-run rocketmatter-mcp-setup if the authorization expired." |
-| `NOT_FOUND` | HTTP 404. The message names the list tool that supplies the ID. | "NOT_FOUND: The requested Rocket Matter record was not found. Look up a current ID with list_matters, then retry." |
-| `VALIDATION_ERROR` | An argument failed the input schema, `fields_json` was not a JSON object, or Rocket Matter returned HTTP 400, 409 or 422. | "VALIDATION_ERROR: page must be a whole number of at least 1. Correct the arguments, then retry." |
-| `RATE_LIMITED` | HTTP 429. The wait comes from the `Retry-After` header when it is usable. | "RATE_LIMITED: Rocket Matter rate limit reached and the server did not retry. Wait 8 seconds, then retry." |
-| `UPSTREAM_ERROR` | Any other HTTP error status, or a success status whose body reports a failure. | "UPSTREAM_ERROR: Rocket Matter returned HTTP 503. Retry a read after a short wait; before repeating a write, check whether it applied." |
-| `TIMEOUT` | A timeout or connection failure. The text differs for reads and writes. | "TIMEOUT: The connection failed and the outcome of this change is unknown. Check whether it applied before retrying." |
-| `UNSUPPORTED` | HTTP 405 or 501, or an operation the LCS `/v1` API does not offer. | "UNSUPPORTED: The Rocket Matter LCS /v1 API does not offer this operation. Read rocketmatter://reference/safety for the nearest supported alternative." |
+| Code                | When                                                                                                                      | Example message                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_FAILED`       | Setup is missing or incomplete, or Rocket Matter rejected the authorization after one automatic token refresh.            | "AUTH_FAILED: Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server."                                                                                          |
+| `PERMISSION_DENIED` | HTTP 403.                                                                                                                 | "PERMISSION_DENIED: The connected Rocket Matter account lacks permission for this action. Ask a firm administrator for access, or re-run rocketmatter-mcp-setup if the authorization expired." |
+| `NOT_FOUND`         | HTTP 404. The message names the list tool that supplies the ID.                                                           | "NOT_FOUND: The requested Rocket Matter record was not found. Look up a current ID with list_matters, then retry."                                                                             |
+| `VALIDATION_ERROR`  | An argument failed the input schema, `fields_json` was not a JSON object, or Rocket Matter returned HTTP 400, 409 or 422. | "VALIDATION_ERROR: page must be a whole number of at least 1. Correct the arguments, then retry."                                                                                              |
+| `RATE_LIMITED`      | HTTP 429. The wait comes from the `Retry-After` header when it is usable.                                                 | "RATE_LIMITED: Rocket Matter rate limit reached and the server did not retry. Wait 8 seconds, then retry."                                                                                     |
+| `UPSTREAM_ERROR`    | Any other HTTP error status, or a success status whose body reports a failure.                                            | "UPSTREAM_ERROR: Rocket Matter returned HTTP 503. Retry a read after a short wait; before repeating a write, check whether it applied."                                                        |
+| `TIMEOUT`           | A timeout or connection failure. The text differs for reads and writes.                                                   | "TIMEOUT: The connection failed and the outcome of this change is unknown. Check whether it applied before retrying."                                                                          |
+| `UNSUPPORTED`       | HTTP 405 or 501, or an operation the LCS `/v1` API does not offer.                                                        | "UNSUPPORTED: The Rocket Matter LCS /v1 API does not offer this operation. Read rocketmatter://reference/safety for the nearest supported alternative."                                        |
 
 Retired and unknown tool names return `UNSUPPORTED` without echoing the name. If a registered tool fails unexpectedly, the server returns `Error executing tool <name>` with no further detail.
 

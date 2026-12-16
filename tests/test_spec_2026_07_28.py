@@ -1,4 +1,4 @@
-"""Offline protocol and pre-release canary regressions for MCP 2026-07-28."""
+"""Offline protocol and pre-release regressions for MCP 2026-07-28."""
 
 from __future__ import annotations
 
@@ -187,38 +187,42 @@ def test_cacheable_results_are_complete_private_and_deterministic() -> None:
     first_names = [tool["name"] for tool in first_tools["tools"]]
     second_names = [tool["name"] for tool in second_tools["tools"]]
     assert first_names == second_names
-    assert len(first_names) == 86
+    assert len(first_names) == 43
     assert all(tool["inputSchema"]["type"] == "object" for tool in first_tools["tools"])
     assert len(prompts["prompts"]) == 3
     assert [item["uri"] for item in resources["resources"]] == [
         "rocketmatter://users",
         "rocketmatter://clients",
+        "rocketmatter://capabilities",
+        "rocketmatter://guide/workflows",
+        "rocketmatter://reference/safety",
         "rocketmatter://security-notes",
     ]
-    assert templates["resourceTemplates"] == []
+    assert [t["uriTemplate"] for t in templates["resourceTemplates"]] == [
+        "rocketmatter://schema/{entity}"
+    ]
 
 
-def test_paginated_tool_schemas_have_fleet_bounds() -> None:
+def test_paginated_tool_schemas_have_bounded_pages() -> None:
     tools = _result(asyncio.run(_post_modern("tools/list")))["tools"]
     paginated = [
         tool for tool in tools if "page_size" in tool["inputSchema"]["properties"]
     ]
 
-    assert len(paginated) == 15
+    assert len(paginated) == 11
+    assert {tool["name"] for tool in paginated} == set(server.LIST_TOOLS)
     for tool in paginated:
         properties = tool["inputSchema"]["properties"]
         assert properties["page"] == {
             "default": 1,
-            "description": "One-based vendor API page number.",
+            "description": "One-based page number.",
             "minimum": 1,
             "title": "Page",
             "type": "integer",
         }
         assert properties["page_size"] == {
             "default": 25,
-            "description": (
-                "Maximum number of records returned from the requested page."
-            ),
+            "description": "Records per page, default 25, maximum 200.",
             "maximum": 200,
             "minimum": 1,
             "title": "Page Size",
@@ -281,7 +285,7 @@ def test_resource_read_failure_uses_sanitized_resource_error(
         _post_modern("resources/read", {"uri": "rocketmatter://users"})
     )
     assert response.status_code == 200
-    assert "Rocket Matter access denied" in response.text
+    assert "PERMISSION_DENIED: The connected Rocket Matter account" in response.text
     assert "sensitive vendor detail" not in response.text
     assert "sensitive vendor detail" not in caplog.text
 
@@ -308,7 +312,10 @@ def test_modern_tool_errors_are_complete_and_pii_free(monkeypatch, caplog) -> No
 
     assert result["isError"] is True
     assert result["resultType"] == "complete"
-    assert "Invalid fields_json: malformed JSON" in result["content"][0]["text"]
+    assert result["content"][0]["text"] == (
+        "VALIDATION_ERROR: fields_json is not valid JSON. "
+        "Send one JSON object as a string, then retry."
+    )
     assert pii_sentinel not in result["content"][0]["text"]
     assert "reason=fields_json_invalid_json" in caplog.text
     assert pii_sentinel not in caplog.text
@@ -373,6 +380,9 @@ def test_list_page_size_is_a_true_cap_and_only_one_page_is_requested(
     else:
         assert isinstance(result, dict)
         returned_items = result["items"]
+        assert result["totalCount"] == 40
+        assert result["meta"]["truncated"] is True
+        assert result["meta"]["returned"] == 3
     assert returned_items == items[:3]
     api_client._send.assert_called_once_with(
         "GET",

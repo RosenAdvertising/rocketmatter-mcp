@@ -1,0 +1,80 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.rosenadvertising/rocketmatter-mcp",
+  "description": "Manage Rocket Matter clients, matters, time, invoices and payments through the LCS API.",
+  "version": "0.6.0",
+  "repository": {
+    "url": "https://github.com/RosenAdvertising/rocketmatter-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "rocketmatter-mcp",
+      "version": "0.6.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "ROCKETMATTER_API_KEY",
+          "description": "LCS integration API key, also available from the local setup wizard.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "ROCKETMATTER_CLIENT_ID",
+          "description": "OAuth client ID for the registered integration.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "ROCKETMATTER_CLIENT_SECRET",
+          "description": "OAuth client secret for the registered integration.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "ROCKETMATTER_REDIRECT_URI",
+          "description": "Registered HTTP loopback redirect URI for setup.",
+          "default": "http://127.0.0.1:8771/callback"
+        },
+        {
+          "name": "ROCKETMATTER_BASE_URL",
+          "description": "Rocket Matter OAuth host.",
+          "default": "https://app.rocketmatter.net"
+        },
+        {
+          "name": "ROCKETMATTER_API_BASE_URL",
+          "description": "Approved ProfitSolv data host. Defaults to production."
+        },
+        {
+          "name": "ROCKETMATTER_MCP_USE_KEYRING",
+          "description": "Set to 0 to disable the operating system keyring.",
+          "default": "1"
+        },
+        {
+          "name": "ROCKETMATTER_MCP_TRANSPORT",
+          "description": "Use stdio for local clients.",
+          "default": "stdio"
+        },
+        {
+          "name": "ROCKETMATTER_MCP_HOST",
+          "description": "Bind address in HTTP mode.",
+          "default": "127.0.0.1"
+        },
+        {
+          "name": "PORT",
+          "description": "Listening port in HTTP mode.",
+          "default": "8080"
+        },
+        {
+          "name": "ROCKETMATTER_MCP_ALLOWED_HOSTS",
+          "description": "Comma-separated HTTP hosts for a non-loopback listener."
+        },
+        {
+          "name": "ROCKETMATTER_MCP_ALLOWED_ORIGINS",
+          "description": "Comma-separated browser origins for a non-loopback listener."
+        }
+      ]
+    }
+  ]
+}

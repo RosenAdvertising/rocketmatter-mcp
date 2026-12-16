@@ -6,7 +6,6 @@ import asyncio
 import json
 import time
 from contextlib import asynccontextmanager
-from importlib.metadata import version
 from unittest.mock import Mock
 
 import httpx
@@ -16,7 +15,7 @@ from mcp import ClientSession
 from mcp.client._memory import InMemoryTransport
 
 from rocketmatter_mcp import client as client_module
-from rocketmatter_mcp import server
+from rocketmatter_mcp import __version__, server
 
 PROTOCOL_VERSION = "2026-07-28"
 SERVER_INFO_KEY = "io.modelcontextprotocol/serverInfo"
@@ -114,7 +113,7 @@ def test_http_catalog_matches_stdio_server():
         return stdio_tools, http_tools
 
     stdio_tools, http_tools = asyncio.run(catalogs())
-    assert len(http_tools) == 86
+    assert len(http_tools) == 43
     assert [(tool["name"], tool["inputSchema"]) for tool in http_tools] == [
         (tool.name, tool.input_schema) for tool in stdio_tools
     ]
@@ -151,7 +150,15 @@ def test_http_read_uses_existing_vendor_client_and_environment(monkeypatch):
     result = asyncio.run(invoke())
     assert result["isError"] is False
     assert result["content"][0]["text"] == server.list_matters(page=2, page_size=1)
-    assert json.loads(result["content"][0]["text"]) == payload
+    assert json.loads(result["content"][0]["text"]) == {
+        **payload,
+        "meta": {
+            "returned": 1,
+            "requested_limit": 1,
+            "has_more": None,
+            "next": {"page": 3, "page_size": 1},
+        },
+    }
     assert vendor_request.call_count == 2
     for call in vendor_request.call_args_list:
         assert call.args == ("GET", f"{client_module.API_BASE}/v1/matters")
@@ -262,7 +269,7 @@ def test_server_import_without_installed_distribution(monkeypatch):
 
     monkeypatch.setattr(importlib.metadata, "version", missing)
     reloaded = importlib.reload(server)
-    assert reloaded._SERVER_VERSION == "0.0.0+local"
+    assert reloaded._SERVER_VERSION == __version__
     monkeypatch.undo()
     importlib.reload(server)
 
@@ -388,7 +395,7 @@ def test_http_rejects_disallowed_host_and_origin(monkeypatch):
     bad_host, bad_origin, good = asyncio.run(invoke())
     assert bad_host.status_code == 421
     assert bad_origin.status_code == 403
-    assert len(_result(good)["tools"]) == 86
+    assert len(_result(good)["tools"]) == 43
 
 
 def test_non_loopback_without_origin_allowlist_rejects_any_origin(monkeypatch):
@@ -430,7 +437,7 @@ def test_get_delete_are_405_and_discovery_has_identity():
     identity = discovery["_meta"][SERVER_INFO_KEY]
     assert identity["name"] == "rocketmatter"
     assert identity["title"]
-    assert identity["version"] == version("rocketmatter-mcp")
+    assert identity["version"] == __version__
 
 
 def test_tool_boundary_propagates_cancellation(monkeypatch):

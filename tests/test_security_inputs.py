@@ -1,4 +1,4 @@
-"""Offline reproductions of PUBLIC6 findings through real MCP/setup boundaries."""
+"""Offline security-input regressions through real MCP and setup boundaries."""
 
 from rocketmatter_mcp import credentials, private_storage
 from rocketmatter_mcp.endpoint_validation import vendor_endpoint, LCS_HOSTS
@@ -337,34 +337,18 @@ def test_credentials_never_follow_http_redirects(monkeypatch, operation):
     assert transport.call_args.kwargs["allow_redirects"] is False
 
 
-def test_owned_loopback_listener_rejects_wrong_state_then_captures_code(monkeypatch):
-    import concurrent.futures
-    import requests
-
-    real_server = oauth_callback.HTTPServer
-
-    def ephemeral(address, handler):
-        assert address == ("127.0.0.1", 8124)
-        return real_server((address[0], 0), handler)
-
-    monkeypatch.setattr(oauth_callback, "HTTPServer", ephemeral)
+def test_owned_loopback_listener_rejects_wrong_state_then_captures_code(callback_http):
     with oauth_callback.LoopbackCallback(
         "http://127.0.0.1:8124/callback", "expected"
     ) as callback:
-        port = callback.server.server_port
-        callback.redirect_uri = f"http://127.0.0.1:{port}/callback"
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(callback.receive, 5)
-            with requests.Session() as browser:
-                browser.trust_env = False
-                rejected = browser.get(
-                    callback.redirect_uri + "?code=wrong&state=wrong", timeout=2
-                )
-                assert rejected.status_code == 400
-                assert callback.code is None
-                accepted = browser.get(
-                    callback.redirect_uri + "?code=dummy&state=expected", timeout=2
-                )
-                assert accepted.status_code == 200
-                assert future.result(timeout=3) == "dummy"
-    assert callback.server.fileno() == -1
+        (server,) = callback_http
+        assert server.address == ("127.0.0.1", 8124)
+        server.pending.append("/callback?code=wrong&state=wrong")
+        server.handle_request()
+        assert server.responses[0].startswith(b"HTTP/1.0 400 ")
+        assert callback.code is None
+        server.pending.append("/callback?code=dummy&state=expected")
+        assert callback.receive(timeout=5) == "dummy"
+        assert server.responses[1].startswith(b"HTTP/1.0 200 ")
+        assert b"Cache-Control: no-store" in server.responses[1]
+    assert server.closed

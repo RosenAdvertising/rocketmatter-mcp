@@ -5,8 +5,8 @@ Auth: a scoped OAuth app (authorization-code grant once, then refresh-token
 forever). There is **no password login**, so the MCP never trips Rocket Matter's
 single-session-per-user limit and never logs the user out of their browser.
 
-  * One-time consent (browser, at setup): the user authorizes the integration and
-    pastes back the ``code``; ``rocketmatter-mcp-setup`` exchanges it for an
+  * At setup the user authorizes the integration in a browser. The loopback
+    callback receives the code and ``rocketmatter-mcp-setup`` exchanges it for an
     ``access_token`` + ``refresh_token`` (see :func:`build_authorize_url` /
     :func:`exchange_code`).
   * Steady state: this client refreshes its own ``access_token`` with the
@@ -22,22 +22,25 @@ return a paginated envelope ``{page,pageSize,totalCount,items,totalPages}``
 RESTful item route ``/v1/{resource}/{id}``.
 
 Previously exercised against a development account: OAuth refresh; reads on
-clients/contacts/users/matters/invoices/payments/expense/time-entries/documents;
-and create→read→update→delete round-trips for client, matter, time-entry, and
-expense (each self-cleaned). Server-side LIST filters are forwarded only where /v1
-honors them: clients ``name``/``displayName``, matters
+clients, contacts, users, matters, invoices, payments, expense, time-entries and
+documents; and create→read→update→delete round-trips for client, matter,
+time-entry, and expense (each self-cleaned). Server-side LIST filters are forwarded
+only where /v1 honors them: clients ``name``/``displayName``, matters
 ``clientId``/``matterName``, time-entries ``matterId``, transactions/codes
 ``matterId`` (required). /v1 SILENTLY IGNORES filters elsewhere (expense ignores
-``matterId``; contacts/users/invoices/payments/documents honor none), so those
-tools are pagination-only — never advertising a filter that returns unfiltered data.
+``matterId``; contacts, users, invoices, payments and documents honor none), so
+those tools are pagination-only — never advertising a filter that returns
+unfiltered data.
 
-COVERAGE: the LCS ``/v1`` API is narrower than the legacy 86-tool ``/api/v2`` set.
-Resources it does NOT expose (timekeepers, firm summary, banks, chart of accounts,
-accounts-payable, lookups, document actions, tasks, timers, calendar, tags, trust,
-rates, firm roles, tax/discount, phone messages, internal chat, workflow, reports,
-recurring billing, matter templates, court rules) are kept as **fail-loud stubs**
-via :meth:`_not_in_v1` — they raise a clear "not in the LCS /v1 API" error instead
-of silently returning nothing. See the module ``COVERAGE_DELTA`` list.
+COVERAGE: the LCS ``/v1`` API is narrower than the legacy ``/api/v2`` session API.
+The operations it does not offer are listed in :mod:`rocketmatter_mcp.unavailable`;
+none is registered as an MCP tool. Calling a retired method on
+:class:`LCSClient` raises :class:`CapabilityUnavailableError` (see
+:meth:`LCSClient.__getattr__`), so a caller gets an explicit failure instead of an
+empty result. Rocket Matter features with no /v1 endpoint at all (tasks, timers,
+calendar, tags, trust accounting, rates, firm roles, tax and discount settings,
+phone messages, internal chat, workflow, reports, recurring billing, matter
+templates, court rules, global search) never had methods here.
 """
 
 import json
@@ -54,6 +57,7 @@ import requests
 
 from rocketmatter_mcp import credentials
 from rocketmatter_mcp.private_storage import atomic_private_write
+from rocketmatter_mcp.unavailable import UNAVAILABLE
 from rocketmatter_mcp.endpoint_validation import LCS_HOSTS, vendor_endpoint
 from rocketmatter_mcp.errors import (
     ArgumentValidationError,
@@ -82,8 +86,7 @@ credentials.load_into_environ(
 )
 
 # OAuth host — serves the consent (``/OAuth/authorize``) and token
-# (``/api/ext/auth/token``) endpoints. Rocket Matter = app.rocketmatter.net;
-# CosmoLex (same LCS API) = law.cosmolex.com. Overridable for staging.
+# (``/api/ext/auth/token``) endpoints. Only the Rocket Matter host is accepted.
 OAUTH_BASE = os.environ.get("ROCKETMATTER_BASE_URL", "https://app.rocketmatter.net")
 
 # LCS data requests use the ProfitSolv Azure host, separate from OAuth.
@@ -201,26 +204,6 @@ _ERROR_ENVELOPE_KEYS = (
     "traceId",
     "exception",
 )
-
-# Tools whose capability the LCS /v1 API does not expose (kept as fail-loud stubs).
-# Capabilities not exposed by the current LCS API.
-COVERAGE_DELTA = [
-    "list_timekeepers (billable-time summary)",
-    "get_firm_summary",
-    "list_banks",
-    "list_chart_of_accounts",
-    "generate_invoice / list_billable_items / approve_invoice (the /api/v2 2-step billing flow)",
-    "get_invoice_allocations",
-    "document actions: get_document_default_app / get_document_download_url / "
-    "get_document_upload_url / delete_document (/v1 documents is read-only list)",
-    "Accounts Payable: list/get/create/update/delete bills, AP payments, vendors (12 tools)",
-    "Lookups: all 17 (new-matter/contact/expense/invoice/time/transaction defaults, labels, suggestions)",
-    "Codes: get_task_codes / get_activity_codes split (only the combined get_codes is in /v1)",
-    "Text shortcuts (endpoint exists in /v1 but this OAuth app/user is not authorized -> 403)",
-    "Not in /v1 at all: tasks, timers, calendar, tags, trust, rates, firm roles, "
-    "tax/discount/surcharge/interest, phone messages, internal chat, workflow, "
-    "reports, recurring billing, matter templates, court rules, global search",
-]
 
 
 def _load_tokens() -> dict:
@@ -343,6 +326,20 @@ def _path_id(value, parameter: str) -> str:
     ):
         raise ArgumentValidationError(parameter, expected)
     return quote(str(value), safe="")
+
+
+def page_metadata(
+    page: int, limit: int, returned: int, total_pages: int | None = None
+) -> dict:
+    """For an uncounted full page the next request may be empty."""
+    if type(total_pages) is int and total_pages >= 0:
+        more = page < total_pages
+    else:
+        more = False if returned < limit else None
+    meta = {"returned": returned, "requested_limit": limit, "has_more": more}
+    if more is not False:
+        meta["next"] = {"page": page + 1, "page_size": limit}
+    return meta
 
 
 class LCSClient:
@@ -533,22 +530,26 @@ class LCSClient:
 
         # Enforce the caller's requested cap even if an upstream endpoint ignores
         # pageSize. Most endpoints return an envelope; documents may return a list.
-        if isinstance(result, list):
-            if len(result) > page_size:
-                logger.warning(
-                    "list_response_capped reason=upstream_over_return resource=%s",
-                    resource,
-                )
-            return result[:page_size]
-        if isinstance(result, dict) and isinstance(result.get("items"), list):
+        if resource == "documents" and isinstance(result, list):
+            items = result
+        elif isinstance(result, dict) and isinstance(result.get("items"), list):
             items = result["items"]
-            if len(items) > page_size:
-                logger.warning(
-                    "list_response_capped reason=upstream_over_return resource=%s",
-                    resource,
-                )
-                result = {**result, "items": items[:page_size]}
-        return result
+        else:
+            raise VendorHTTPError(200, "Invalid page response.")
+
+        if len(items) > page_size:
+            logger.warning(
+                "list_response_capped reason=upstream_over_return resource=%s",
+                resource,
+            )
+        rows = items[:page_size]
+        if isinstance(result, list):
+            return rows
+
+        meta = page_metadata(page, page_size, len(rows), result.get("totalPages"))
+        if len(items) > page_size:
+            meta["truncated"] = True
+        return {**result, "items": rows, "meta": meta}
 
     @staticmethod
     def _is_error_envelope(data: dict) -> bool:
@@ -688,22 +689,27 @@ class LCSClient:
             )
         return {"success": True}
 
-    def _not_in_v1(self, capability: str) -> RuntimeError:
-        """Standard fail-loud error for a capability the LCS /v1 API lacks.
+    def __getattr__(self, name: str):
+        """Fail explicitly when a caller asks for an operation /v1 does not offer.
 
-        Never returns a false success — the tool raises so the gap is visible
-        Kept registered to report unavailable capabilities; see ``COVERAGE_DELTA``.
+        Only the names in :data:`rocketmatter_mcp.unavailable.UNAVAILABLE` get this
+        treatment; any other missing attribute is an ordinary ``AttributeError``.
+        The returned callable raises on every call, so an unavailable operation
+        can never report a false success.
         """
-        logger.warning(
-            "capability_request_rejected reason=not_in_v1 capability=%s", capability
-        )
-        return CapabilityUnavailableError(
-            f"'{capability}' is not available in the ProfitSolv LCS /v1 Integration "
-            "API (the scoped-OAuth data API this MCP uses). It existed on the legacy "
-            "/api/v2 session API, which trips Rocket Matter's single-session limit "
-            "and logs the user out — so it was intentionally dropped. This tool fails "
-            "loudly instead of reporting a false success."
-        )
+        if name in UNAVAILABLE:
+
+            def unavailable_operation(*_args, **_kwargs):
+                logger.warning(
+                    "capability_request_rejected reason=not_in_v1 capability=%s",
+                    name,
+                )
+                raise CapabilityUnavailableError(
+                    f"{name} is not available in the ProfitSolv LCS /v1 Integration API"
+                )
+
+            return unavailable_operation
+        raise AttributeError(name)
 
     # ═════════════════════════════ Matters ══════════════════════════════════
 
@@ -876,20 +882,6 @@ class LCSClient:
     def delete_invoice(self, invoice_id: str) -> dict:
         return self._delete("invoices", _path_id(invoice_id, "invoice_id"))
 
-    def generate_invoice(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1(
-            "generate_invoice (the /api/v2 two-step billable-items + challenge-token "
-            "flow). Use create_invoice with the /v1 invoice body instead."
-        )
-
-    def list_billable_items(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1(
-            "list_billable_items (the /api/v2 challenge-token preview)"
-        )
-
-    def approve_invoice(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1("approve_invoice")
-
     # ═════════════════════════════ Payments ═════════════════════════════════
     # /v1/payments supports GET (list) + POST (create); no item detail route.
 
@@ -901,9 +893,6 @@ class LCSClient:
         """Record a payment (``POST /v1/payments``). Body is caller-supplied; the
         API names any missing required fields via a 400 validation error."""
         return self._create("payments", fields)
-
-    def get_invoice_allocations(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1("get_invoice_allocations")
 
     # ═══════════════════════════ Transactions ═══════════════════════════════
 
@@ -951,12 +940,6 @@ class LCSClient:
     def delete_transaction(self, transaction_id: str) -> dict:
         return self._delete("transactions", _path_id(transaction_id, "transaction_id"))
 
-    def list_banks(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1("list_banks (bank enumeration)")
-
-    def list_chart_of_accounts(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1("list_chart_of_accounts")
-
     # ═════════════════════════════ Documents ════════════════════════════════
     # /v1/documents is read-only (GET list, bare array; no item route).
 
@@ -969,18 +952,6 @@ class LCSClient:
         """
         return self._list("documents", page=page, page_size=page_size)
 
-    def get_document_default_app(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_document_default_app")
-
-    def get_document_download_url(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_document_download_url")
-
-    def get_document_upload_url(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_document_upload_url")
-
-    def delete_document(self, *a, **k) -> dict:
-        raise self._not_in_v1("delete_document (/v1 documents is read-only)")
-
     # ═══════════════════════════ Users / Firm ═══════════════════════════════
     # /v1/users is read-only (GET list + GET detail). Users ARE the firm's
     # timekeepers (each carries a defaultRate + roles).
@@ -992,15 +963,6 @@ class LCSClient:
     def get_user(self, user_id: int) -> dict | None:
         return self._detail("users", _path_id(user_id, "user_id"))
 
-    def list_timekeepers(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1(
-            "list_timekeepers (billable-time summary). The people list is in "
-            "list_users; the per-timekeeper billable/non-billable totals are not in /v1."
-        )
-
-    def get_firm_summary(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1("get_firm_summary (firm financial summary)")
-
     # ═══════════════════════════ Codes (UTBMS) ══════════════════════════════
 
     def get_codes(self, matter_id: str) -> dict:
@@ -1010,18 +972,6 @@ class LCSClient:
             self._send("GET", "codes", params={"matterId": matter_id})
         )
 
-    def get_task_codes(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1(
-            "get_task_codes (task/activity split). /v1 exposes only the combined "
-            "get_codes(matter_id)."
-        )
-
-    def get_activity_codes(self, *args, **kwargs) -> dict:
-        raise self._not_in_v1(
-            "get_activity_codes (task/activity split). /v1 exposes only the combined "
-            "get_codes(matter_id)."
-        )
-
     # ═══════════════════════════ Text Shortcuts ═════════════════════════════
     # The endpoint exists in /v1 but this OAuth app/user is not authorized (403).
 
@@ -1029,103 +979,10 @@ class LCSClient:
         """List text shortcuts (``GET /v1/text-shortcuts``).
 
         The endpoint exists in /v1 but the scoped OAuth app/user is currently not
-        authorized for it (403). Kept live (not stubbed) so it works automatically
-        if the scope is later granted; raises the API's 403 until then.
+        authorized for it (403). Kept live so it works automatically if the scope
+        is later granted; raises the API's 403 until then.
         """
         return self._list("text-shortcuts", page=page, page_size=page_size)
 
     def get_text_shortcut(self, shortcut_id: int) -> dict | None:
         return self._detail("text-shortcuts", _path_id(shortcut_id, "shortcut_id"))
-
-    # ═══════════════════════════════ Lookups ════════════════════════════════
-    # None of the legacy lookup endpoints exist in the LCS /v1 API (all 404).
-
-    def get_new_matter_defaults(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_new_matter_defaults (lookups)")
-
-    def get_new_matter_definition(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_new_matter_definition (lookups)")
-
-    def get_ebilling_defaults(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_ebilling_defaults (lookups)")
-
-    def get_matter_type_workflow(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_matter_type_workflow (lookups)")
-
-    def get_client_labels(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_client_labels (lookups)")
-
-    def get_matter_labels(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_matter_labels (lookups)")
-
-    def get_client_suggestions(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_client_suggestions (lookups)")
-
-    def get_new_contact_defaults(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_new_contact_defaults (lookups)")
-
-    def get_expense_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_expense_lookups (lookups)")
-
-    def get_new_expense_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_new_expense_lookups (lookups)")
-
-    def get_invoice_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_invoice_lookups (lookups)")
-
-    def get_new_invoice_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_new_invoice_lookups (lookups)")
-
-    def get_invoice_payment_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_invoice_payment_lookups (lookups)")
-
-    def get_time_entry_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_time_entry_lookups (lookups)")
-
-    def get_time_grid_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_time_grid_lookups (lookups)")
-
-    def get_transaction_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_transaction_lookups (lookups)")
-
-    def get_hard_cost_expense_lookups(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_hard_cost_expense_lookups (lookups)")
-
-    # ═══════════════════════════ Accounts Payable ═══════════════════════════
-    # No AP endpoints exist in the LCS /v1 API (all 404).
-
-    def list_ap_bills(self, *a, **k) -> dict:
-        raise self._not_in_v1("list_ap_bills (Accounts Payable)")
-
-    def get_ap_bill(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_ap_bill (Accounts Payable)")
-
-    def create_ap_bill(self, *a, **k) -> dict:
-        raise self._not_in_v1("create_ap_bill (Accounts Payable)")
-
-    def update_ap_bill(self, *a, **k) -> dict:
-        raise self._not_in_v1("update_ap_bill (Accounts Payable)")
-
-    def delete_ap_bill(self, *a, **k) -> dict:
-        raise self._not_in_v1("delete_ap_bill (Accounts Payable)")
-
-    def list_ap_payments(self, *a, **k) -> dict:
-        raise self._not_in_v1("list_ap_payments (Accounts Payable)")
-
-    def create_ap_payment(self, *a, **k) -> dict:
-        raise self._not_in_v1("create_ap_payment (Accounts Payable)")
-
-    def get_ap_payment_status(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_ap_payment_status (Accounts Payable)")
-
-    def list_ap_vendors(self, *a, **k) -> dict:
-        raise self._not_in_v1("list_ap_vendors (Accounts Payable)")
-
-    def get_ap_vendor(self, *a, **k) -> dict:
-        raise self._not_in_v1("get_ap_vendor (Accounts Payable)")
-
-    def create_ap_vendor(self, *a, **k) -> dict:
-        raise self._not_in_v1("create_ap_vendor (Accounts Payable)")
-
-    def update_ap_vendor(self, *a, **k) -> dict:
-        raise self._not_in_v1("update_ap_vendor (Accounts Payable)")

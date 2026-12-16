@@ -24,6 +24,39 @@ from rocketmatter_mcp.errors import (
 )
 
 
+WRITE_OUTCOME_UNKNOWN = (
+    "TIMEOUT: The connection failed and the outcome of this change is unknown. "
+    "Check whether it applied before retrying."
+)
+READ_TIMED_OUT = (
+    "TIMEOUT: The Rocket Matter read timed out or the connection failed. "
+    "Retry the read."
+)
+FORBIDDEN = (
+    "PERMISSION_DENIED: The connected Rocket Matter account lacks permission for "
+    "this action. Ask a firm administrator for access, or re-run "
+    "rocketmatter-mcp-setup if the authorization expired."
+)
+AUTH_REJECTED = (
+    "AUTH_FAILED: Rocket Matter authorization was rejected or expired. "
+    "Re-authorize with rocketmatter-mcp-setup, then retry."
+)
+RATE_LIMITED = (
+    "RATE_LIMITED: Rocket Matter rate limit reached and the server did not retry. "
+)
+NOT_FOUND = (
+    "NOT_FOUND: The requested Rocket Matter record was not found. "
+    "Look up a current ID with list_matters, then retry."
+)
+
+
+def upstream(what):
+    return (
+        f"UPSTREAM_ERROR: {what} Retry a read after a short wait; before "
+        "repeating a write, check whether it applied."
+    )
+
+
 async def _call(monkeypatch, fake_client, tool="list_matters", arguments=None):
     monkeypatch.setattr(server, "_c", lambda: fake_client)
     async with InMemoryTransport(server.mcp) as (read_stream, write_stream):
@@ -52,10 +85,7 @@ def _text(result):
 def test_public_call_tool_preserves_safe_errors_without_transport(monkeypatch):
     monkeypatch.setattr(server, "_c", lambda: _FakeClient(TransportError("POST")))
     result = asyncio.run(server.mcp.call_tool("list_matters", {}))
-    assert _text(result) == (
-        "The operation outcome is unknown because the connection failed. "
-        "Check whether it completed before retrying."
-    )
+    assert _text(result) == (WRITE_OUTCOME_UNKNOWN)
 
 
 def test_missing_credentials_is_actionable_at_sdk_boundary(monkeypatch):
@@ -66,16 +96,13 @@ def test_missing_credentials_is_actionable_at_sdk_boundary(monkeypatch):
         )
     )
     assert _text(result) == (
-        "Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server."
+        "AUTH_FAILED: Missing ROCKETMATTER_API_KEY. Run rocketmatter-mcp-setup, then restart the MCP server."
     )
 
 
 def test_auth_rejection_requests_reauthorization(monkeypatch):
     result = asyncio.run(_call(monkeypatch, _FakeClient(AuthenticationError("secret"))))
-    assert _text(result) == (
-        "Rocket Matter authorization was rejected or expired. "
-        "Re-authorize with rocketmatter-mcp-setup."
-    )
+    assert _text(result) == (AUTH_REJECTED)
 
 
 def test_vendor_error_uses_status_and_safe_allowlisted_reason(monkeypatch):
@@ -90,9 +117,7 @@ def test_vendor_error_uses_status_and_safe_allowlisted_reason(monkeypatch):
             ),
         )
     )
-    assert _text(result) == (
-        "HTTP 403: Rocket Matter access denied: the connected account lacks permission for this action (or the authorization expired; re-run rocketmatter-mcp-setup if so)."
-    )
+    assert _text(result) == (FORBIDDEN)
 
 
 def test_rate_limit_rejects_unsafe_retry_after_and_masks_vendor_payload(monkeypatch):
@@ -108,7 +133,7 @@ def test_rate_limit_rejects_unsafe_retry_after_and_masks_vendor_payload(monkeypa
             ),
         )
     )
-    assert _text(result) == "HTTP 429: Rate limit reached. Wait briefly, then retry."
+    assert _text(result) == RATE_LIMITED + "Wait briefly, then retry."
 
 
 def test_vendor_reason_is_not_trusted_or_echoed(monkeypatch):
@@ -123,7 +148,7 @@ def test_vendor_reason_is_not_trusted_or_echoed(monkeypatch):
             ),
         )
     )
-    assert _text(result) == "HTTP 502: The vendor rejected the request."
+    assert _text(result) == upstream("Rocket Matter returned HTTP 502.")
 
 
 def test_argument_error_shows_shape_without_rejected_value(monkeypatch):
@@ -141,15 +166,15 @@ def test_argument_error_shows_shape_without_rejected_value(monkeypatch):
     )
     text = _text(result)
     assert text == (
-        "Invalid argument page_size: expected a whole number greater than or equal "
-        "to 1 and less than or equal to 200."
+        "VALIDATION_ERROR: page_size must be a whole number greater than or equal "
+        "to 1 and less than or equal to 200. Correct the argument, then retry."
     )
     assert secret_value not in text
 
 
 def test_not_found_is_explicit(monkeypatch):
     result = asyncio.run(_call(monkeypatch, _FakeClient(NotFoundError("PII"))))
-    assert _text(result) == "The requested Rocket Matter record was not found."
+    assert _text(result) == NOT_FOUND
 
 
 def test_vendor_404_reaches_tool_as_not_found(monkeypatch):
@@ -172,7 +197,7 @@ def test_vendor_404_reaches_tool_as_not_found(monkeypatch):
                 return await session.call_tool("get_matter", {"matter_id": "fake-id"})
 
     result = asyncio.run(call())
-    assert _text(result) == "The requested Rocket Matter record was not found."
+    assert _text(result) == NOT_FOUND
 
 
 @pytest.mark.parametrize("error_type", [RuntimeError, ValueError, TypeError])
@@ -204,9 +229,9 @@ def test_sdk_schema_validation_returns_field_shape_before_execution(monkeypatch)
     )
     assert result.is_error is True
     assert _text(result) == (
-        "Invalid arguments: page must be a whole number of at least 1; "
+        "VALIDATION_ERROR: page must be a whole number of at least 1; "
         "page_size must be a whole number greater than or equal to 1 and less than "
-        "or equal to 200."
+        "or equal to 200. Correct the arguments, then retry."
     )
     assert "page=0" not in _text(result)
     assert "page_size=500" not in _text(result)
@@ -226,7 +251,10 @@ def test_fields_json_validation_stays_actionable_at_sdk_boundary(monkeypatch):
         )
     )
     assert result.is_error is True
-    assert _text(result) == "fields_json must be a JSON object"
+    assert _text(result) == (
+        "VALIDATION_ERROR: fields_json must be a JSON object. "
+        "Send field names and values in one object, then retry."
+    )
 
 
 @pytest.mark.parametrize(
@@ -236,31 +264,31 @@ def test_fields_json_validation_stays_actionable_at_sdk_boundary(monkeypatch):
             400,
             {"code": "invalid_request", "message": "private@example.invalid"},
             "8",
-            "HTTP 400: The request is invalid.",
+            "VALIDATION_ERROR: The request is invalid. Check field names and required fields, then retry.",
         ),
         (
             503,
             {"message": "private@example.invalid token=FAKE"},
             "8",
-            "HTTP 503: The vendor rejected the request.",
+            upstream("Rocket Matter returned HTTP 503."),
         ),
         (
             429,
             {"message": "private@example.invalid"},
             "8",
-            "HTTP 429: Rate limit reached. Retry after 8 seconds.",
+            RATE_LIMITED + "Wait 8 seconds, then retry.",
         ),
         (
             429,
             {"message": "private@example.invalid"},
             "https://example.invalid/?key=FAKE",
-            "HTTP 429: Rate limit reached. Wait briefly, then retry.",
+            RATE_LIMITED + "Wait briefly, then retry.",
         ),
         (
             429,
             {},
             "9" * 5000,
-            "HTTP 429: Rate limit reached. Wait briefly, then retry.",
+            RATE_LIMITED + "Wait briefly, then retry.",
         ),
     ],
 )
@@ -284,9 +312,9 @@ def test_http_failures_cross_client_and_sdk(
     [
         (
             400,
-            "Rocket Matter authorization was rejected or expired. Re-authorize with rocketmatter-mcp-setup.",
+            AUTH_REJECTED,
         ),
-        (503, "HTTP 503: The vendor rejected the request."),
+        (503, upstream("Rocket Matter returned HTTP 503.")),
     ],
 )
 def test_oauth_refresh_distinguishes_rejected_grant_from_outage(
@@ -335,19 +363,19 @@ def test_vendor_404_with_real_record_remains_success(monkeypatch):
     [
         (
             "GET",
-            "The Rocket Matter read could not complete because of a timeout or connection failure. You may retry.",
+            READ_TIMED_OUT,
         ),
         (
             "POST",
-            "The operation outcome is unknown because the connection failed. Check whether it completed before retrying.",
+            WRITE_OUTCOME_UNKNOWN,
         ),
         (
             "PUT",
-            "The operation outcome is unknown because the connection failed. Check whether it completed before retrying.",
+            WRITE_OUTCOME_UNKNOWN,
         ),
         (
             "DELETE",
-            "The operation outcome is unknown because the connection failed. Check whether it completed before retrying.",
+            WRITE_OUTCOME_UNKNOWN,
         ),
     ],
 )
@@ -577,10 +605,7 @@ def test_verify_fake_bad_credentials_exits_with_safe_action(monkeypatch, capsys)
 )
 def test_forbidden_reason_cannot_replace_permission_guidance(monkeypatch, reason):
     result = asyncio.run(_call(monkeypatch, _FakeClient(VendorHTTPError(403, reason))))
-    assert (
-        _text(result)
-        == "HTTP 403: Rocket Matter access denied: the connected account lacks permission for this action (or the authorization expired; re-run rocketmatter-mcp-setup if so)."
-    )
+    assert _text(result) == FORBIDDEN
 
 
 def _live_client_with_session(monkeypatch, response=None, failure=None):
@@ -617,11 +642,7 @@ def test_real_request_failure_reaches_sdk_with_method_safe_guidance(
         monkeypatch, failure=error_type("private-url")
     )
     result = asyncio.run(_call(monkeypatch, client, tool, arguments))
-    expected = (
-        "The Rocket Matter read could not complete because of a timeout or connection failure. You may retry."
-        if method == "GET"
-        else "The operation outcome is unknown because the connection failed. Check whether it completed before retrying."
-    )
+    expected = READ_TIMED_OUT if method == "GET" else WRITE_OUTCOME_UNKNOWN
     assert _text(result) == expected
     assert "retry shortly" not in _text(result).lower()
     assert len(calls) == 1 and calls[0][0] == method
@@ -639,17 +660,17 @@ def test_real_request_failure_reaches_sdk_with_method_safe_guidance(
         (
             403,
             {"error": "private"},
-            "HTTP 403: Rocket Matter access denied: the connected account lacks permission for this action (or the authorization expired; re-run rocketmatter-mcp-setup if so).",
+            FORBIDDEN,
         ),
         (
             429,
             {"error": "private"},
-            "HTTP 429: Rate limit reached. Retry after 120 seconds.",
+            RATE_LIMITED + "Wait 120 seconds, then retry.",
         ),
         (
             200,
             {"success": False, "message": "private"},
-            "HTTP 200: The vendor reported that the request failed.",
+            upstream("Rocket Matter reported that the request failed."),
         ),
     ],
 )

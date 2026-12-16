@@ -85,9 +85,7 @@ def _text(result):
 def test_public_call_tool_preserves_safe_errors_without_transport(monkeypatch):
     monkeypatch.setattr(server, "_c", lambda: _FakeClient(TransportError("POST")))
     result = asyncio.run(server.mcp.call_tool("list_matters", {}))
-    assert _text(result) == (
-        WRITE_OUTCOME_UNKNOWN
-    )
+    assert _text(result) == (WRITE_OUTCOME_UNKNOWN)
 
 
 def test_missing_credentials_is_actionable_at_sdk_boundary(monkeypatch):
@@ -104,9 +102,7 @@ def test_missing_credentials_is_actionable_at_sdk_boundary(monkeypatch):
 
 def test_auth_rejection_requests_reauthorization(monkeypatch):
     result = asyncio.run(_call(monkeypatch, _FakeClient(AuthenticationError("secret"))))
-    assert _text(result) == (
-        AUTH_REJECTED
-    )
+    assert _text(result) == (AUTH_REJECTED)
 
 
 def test_vendor_error_uses_status_and_safe_allowlisted_reason(monkeypatch):
@@ -121,9 +117,7 @@ def test_vendor_error_uses_status_and_safe_allowlisted_reason(monkeypatch):
             ),
         )
     )
-    assert _text(result) == (
-        FORBIDDEN
-    )
+    assert _text(result) == (FORBIDDEN)
 
 
 def test_rate_limit_rejects_unsafe_retry_after_and_masks_vendor_payload(monkeypatch):
@@ -611,10 +605,7 @@ def test_verify_fake_bad_credentials_exits_with_safe_action(monkeypatch, capsys)
 )
 def test_forbidden_reason_cannot_replace_permission_guidance(monkeypatch, reason):
     result = asyncio.run(_call(monkeypatch, _FakeClient(VendorHTTPError(403, reason))))
-    assert (
-        _text(result)
-        == FORBIDDEN
-    )
+    assert _text(result) == FORBIDDEN
 
 
 def _live_client_with_session(monkeypatch, response=None, failure=None):
@@ -651,11 +642,7 @@ def test_real_request_failure_reaches_sdk_with_method_safe_guidance(
         monkeypatch, failure=error_type("private-url")
     )
     result = asyncio.run(_call(monkeypatch, client, tool, arguments))
-    expected = (
-        READ_TIMED_OUT
-        if method == "GET"
-        else WRITE_OUTCOME_UNKNOWN
-    )
+    expected = READ_TIMED_OUT if method == "GET" else WRITE_OUTCOME_UNKNOWN
     assert _text(result) == expected
     assert "retry shortly" not in _text(result).lower()
     assert len(calls) == 1 and calls[0][0] == method

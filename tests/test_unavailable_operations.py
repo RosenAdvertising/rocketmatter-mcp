@@ -22,9 +22,7 @@ from rocketmatter_mcp.unavailable import UNAVAILABLE
 
 from fake_vendor import FakeVendor
 
-README = (Path(__file__).resolve().parents[1] / "README.md").read_text(
-    encoding="utf-8"
-)
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
 
 READS = """list_matters get_matter list_clients get_client list_contacts get_contact

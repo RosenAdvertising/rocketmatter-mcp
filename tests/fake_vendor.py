@@ -124,7 +124,12 @@ def records() -> dict[str, list[dict]]:
         "time-entries": _time_entries(),
         "expense": [
             {"id": "exp-0001", "matterId": MATTER, "amount": 75.0, "billed": False},
-            {"id": "exp-0002", "matterId": OTHER_MATTER, "amount": 40.0, "billed": False},
+            {
+                "id": "exp-0002",
+                "matterId": OTHER_MATTER,
+                "amount": 40.0,
+                "billed": False,
+            },
             {"id": "exp-0003", "matterId": MATTER, "amount": 25.0, "billed": True},
         ],
         "invoices": _invoices(),

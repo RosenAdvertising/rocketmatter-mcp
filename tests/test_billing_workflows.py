@@ -25,9 +25,7 @@ from rocketmatter_mcp import server
 
 from fake_vendor import AGEING_DATE, CLIENT, MATTER
 
-README = (Path(__file__).resolve().parents[1] / "README.md").read_text(
-    encoding="utf-8"
-)
+README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 CALL = re.compile(r"`([a-z_]+)\(([^`]*)\)`")
 
 
@@ -77,8 +75,7 @@ def age_receivables(invoices, payments, as_of: str) -> dict:
         if date.fromisoformat(payment["paymentDate"]) <= cutoff:
             applied[payment["invoiceId"]] += Decimal(str(payment["amount"]))
     buckets = {
-        key: [0, Decimal(0)]
-        for key in ("not-due", "0-30", "31-60", "61-90", "over-90")
+        key: [0, Decimal(0)] for key in ("not-due", "0-30", "31-60", "61-90", "over-90")
     }
     part_paid = [0, Decimal(0)]
     for invoice in invoices:
@@ -211,9 +208,14 @@ def test_first_page_alone_overstates_receivables_so_it_must_be_labelled_partial(
         payments, payment_pages, payment_total = await read_pages(
             app, "list_payments", pages=1
         )
-        return invoices, payments, (invoice_pages, invoice_total), (
-            payment_pages,
-            payment_total,
+        return (
+            invoices,
+            payments,
+            (invoice_pages, invoice_total),
+            (
+                payment_pages,
+                payment_total,
+            ),
         )
 
     invoices, payments, invoice_cover, payment_cover = run(offline, body)
@@ -410,7 +412,9 @@ def test_instructions_lead_states_scope_gaps_pages_and_deletes():
     assert "read-only" not in lead.lower()
     assert "document metadata" in lead and "short page" in lead
     # Numbers quoted in the text come from the constants that enforce them.
-    assert f"default {server.DEFAULT_PAGE_SIZE} and maximum {server.MAX_PAGE_SIZE}" in body
+    assert (
+        f"default {server.DEFAULT_PAGE_SIZE} and maximum {server.MAX_PAGE_SIZE}" in body
+    )
     assert f"lists {len(server.UNAVAILABLE)} retired operations" in body
     # Retired operations are summarised, never named, in the instructions.
     assert not [name for name in server.UNAVAILABLE if name in server.INSTRUCTIONS]

@@ -205,6 +205,7 @@ _ERROR_ENVELOPE_KEYS = (
     "exception",
 )
 
+
 def _load_tokens() -> dict:
     if TOKEN_FILE.exists():
         with open(TOKEN_FILE) as f:
@@ -704,8 +705,7 @@ class LCSClient:
                     name,
                 )
                 raise CapabilityUnavailableError(
-                    f"{name} is not available in the ProfitSolv LCS /v1 "
-                    "Integration API"
+                    f"{name} is not available in the ProfitSolv LCS /v1 Integration API"
                 )
 
             return unavailable_operation

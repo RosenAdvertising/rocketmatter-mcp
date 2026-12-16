@@ -16,9 +16,7 @@ _LOOKUPS = "The /v1 API has no lookup or default-value endpoints."
 _PAYABLE = "The /v1 API has no accounts payable endpoints."
 
 _WEB_BILLING = "Approve or generate the invoice in the Rocket Matter web app."
-_WEB_PAYABLE = (
-    "Manage bills, vendors and vendor payments in the Rocket Matter web app."
-)
+_WEB_PAYABLE = "Manage bills, vendors and vendor payments in the Rocket Matter web app."
 _WEB_DOCUMENTS = (
     "`list_documents` returns document metadata; open, upload or download the "
     "file in the Rocket Matter web app."
@@ -141,8 +139,7 @@ UNAVAILABLE = {
     ),
     "list_billable_items": (
         _BILLING,
-        "`list_time_entries` filters by matter; `list_expenses` is filtered "
-        "locally.",
+        "`list_time_entries` filters by matter; `list_expenses` is filtered locally.",
     ),
     "list_chart_of_accounts": (
         _BANKING,

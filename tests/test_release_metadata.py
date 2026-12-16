@@ -49,7 +49,9 @@ def test_version_agrees_in_package_metadata_lockfile_and_changelog():
     assert server.mcp.version == __version__ == VERSION
     assert json.loads(server.capabilities_resource())["version"] == VERSION
     assert REGISTRY["version"] == PACKAGE["version"] == VERSION
-    assert REGISTRY["name"] == "io.github.rosenadvertising/" + PROJECT["project"]["name"]
+    assert (
+        REGISTRY["name"] == "io.github.rosenadvertising/" + PROJECT["project"]["name"]
+    )
     assert PACKAGE["registryType"] == "pypi"
     assert PACKAGE["identifier"] == PROJECT["project"]["name"]
     assert PACKAGE["transport"] == {"type": "stdio"}
@@ -58,7 +60,9 @@ def test_version_agrees_in_package_metadata_lockfile_and_changelog():
 def test_readme_opens_with_the_tagged_banner_and_ends_with_the_two_line_footer():
     lines = README.rstrip("\n").splitlines()
 
-    assert lines[0].startswith('<p align="center"><a href="https://rosenadvertising.com')
+    assert lines[0].startswith(
+        '<p align="center"><a href="https://rosenadvertising.com'
+    )
     assert "utm_campaign=rocketmatter-mcp" in lines[0]
     assert lines[2] == "# Rocket Matter MCP server"
     plain = [re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line) for line in lines[-2:]]
@@ -75,7 +79,9 @@ def test_readme_client_blocks_parse_and_run_the_packaged_command():
         entry = json.loads(_block(heading, "json"))["mcpServers"]["rocketmatter"]
         assert entry == {"command": "uv", "args": COMMAND}
     # Parse the fourth client section by its documented configuration format.
-    client_section = README.split("## Connect a client\n", 1)[1].split("\n## Verify", 1)[0]
+    client_section = README.split("## Connect a client\n", 1)[1].split(
+        "\n## Verify", 1
+    )[0]
     headings = re.findall(r"(?m)^### (.+)$", client_section)
     assert len(headings) == 4
     assert f"~/.{headings[3].lower()}/config.toml" in client_section
@@ -106,7 +112,11 @@ def test_readme_documents_every_environment_name_the_package_reads():
 
     registry = {item["name"]: item for item in PACKAGE["environmentVariables"]}
     assert read_by_code and read_by_code == documented == example == set(registry)
-    for name in ("ROCKETMATTER_API_KEY", "ROCKETMATTER_CLIENT_ID", "ROCKETMATTER_CLIENT_SECRET"):
+    for name in (
+        "ROCKETMATTER_API_KEY",
+        "ROCKETMATTER_CLIENT_ID",
+        "ROCKETMATTER_CLIENT_SECRET",
+    ):
         assert registry[name]["isRequired"] is True
         assert registry[name]["isSecret"] is True
 

@@ -328,7 +328,9 @@ def _vendor_http_message(error: VendorHTTPError, tool) -> tuple[str, str]:
     if status == 404:
         return "not_found", _not_found_message(tool)
     if status in (400, 422):
-        what = reason or f"Rocket Matter rejected the request fields with HTTP {status}."
+        what = (
+            reason or f"Rocket Matter rejected the request fields with HTTP {status}."
+        )
         return (
             "vendor_validation",
             f"VALIDATION_ERROR: {what} Check field names and required fields, "
@@ -581,8 +583,16 @@ def _c():
 # These are method arguments or record identities. Foreign keys such as
 # clientId and matterId belong to the vendor body and are distinct.
 _RESERVED_KEYS = {
-    "self", "id", "fields_json", "matter_id", "client_id", "contact_id",
-    "time_entry_id", "expense_id", "invoice_id", "transaction_id",
+    "self",
+    "id",
+    "fields_json",
+    "matter_id",
+    "client_id",
+    "contact_id",
+    "time_entry_id",
+    "expense_id",
+    "invoice_id",
+    "transaction_id",
 }
 
 
@@ -937,8 +947,7 @@ def list_transactions(
         str | None,
         Field(
             description=(
-                "Bank ID copied from the Rocket Matter web app. Give this or "
-                "matter_id."
+                "Bank ID copied from the Rocket Matter web app. Give this or matter_id."
             )
         ),
     ] = None,
@@ -1036,9 +1045,7 @@ def get_user(user_id: UserId) -> str:
 
 
 @mcp.tool(title="List text shortcuts", annotations=READ)
-def list_text_shortcuts(
-    page: Page = 1, page_size: PageSize = DEFAULT_PAGE_SIZE
-) -> str:
+def list_text_shortcuts(page: Page = 1, page_size: PageSize = DEFAULT_PAGE_SIZE) -> str:
     """List one page of text shortcuts with totalCount and totalPages.
 
     Returns PERMISSION_DENIED until the connected integration is granted the
@@ -1357,13 +1364,30 @@ def security_notes_resource() -> str:
 _CREATE_FIELDS = {
     "matters": (
         ("clientId",),
-        ("billingMethod", "dateOpened", "matterOwnerId", "areaOfLawId",
-         "matterName", "matterFileNumber", "notes", "matterTypeId"),
+        (
+            "billingMethod",
+            "dateOpened",
+            "matterOwnerId",
+            "areaOfLawId",
+            "matterName",
+            "matterFileNumber",
+            "notes",
+            "matterTypeId",
+        ),
     ),
     "clients": (
         ("name",),
-        ("displayName", "contactSalutation", "contactTitle", "entityName",
-         "address1", "clientAsEntity", "email", "secondaryEmail", "cellPhoneNumber"),
+        (
+            "displayName",
+            "contactSalutation",
+            "contactTitle",
+            "entityName",
+            "address1",
+            "clientAsEntity",
+            "email",
+            "secondaryEmail",
+            "cellPhoneNumber",
+        ),
     ),
     "contacts": ((), ()),
     "time-entries": (("matterId",), ()),
@@ -1398,25 +1422,28 @@ def write_schema(entity: str) -> str:
         for tool in mcp._tool_manager.list_tools()
         if TOOL_GROUPS[tool.name] == group and _tool_class(tool) == "W"
     }
-    return json.dumps({
-        "entity": entity,
-        "tools": writes,
-        "fields_json": {
-            "format": "JSON object encoded as a string. Use vendor field names.",
-            "known_required_on_create": required,
-            "known_optional_on_create": optional,
-            "reserved": sorted(_RESERVED_KEYS),
-            "enum_values": "Use values configured by the firm.",
-            "coverage": (
-                "Partial. Empty lists mean no verified fields here. Check the "
-                "vendor API for the required body before submitting a write."
+    return json.dumps(
+        {
+            "entity": entity,
+            "tools": writes,
+            "fields_json": {
+                "format": "JSON object encoded as a string. Use vendor field names.",
+                "known_required_on_create": required,
+                "known_optional_on_create": optional,
+                "reserved": sorted(_RESERVED_KEYS),
+                "enum_values": "Use values configured by the firm.",
+                "coverage": (
+                    "Partial. Empty lists mean no verified fields here. Check the "
+                    "vendor API for the required body before submitting a write."
+                ),
+            },
+            "id_format": (
+                "Supply record GUIDs as separate tool arguments. Use clientId and "
+                "matterId for related GUIDs. Copy bankId from the Rocket Matter app."
             ),
         },
-        "id_format": (
-            "Supply record GUIDs as separate tool arguments. Use clientId and "
-            "matterId for related GUIDs. Copy bankId from the Rocket Matter app."
-        ),
-    }, indent=2)
+        indent=2,
+    )
 
 
 # ── Prompts ───────────────────────────────────────────────────────────────────
